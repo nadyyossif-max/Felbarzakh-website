@@ -207,14 +207,13 @@
     nav ul a::after{display:none;}
     section.panel{padding:80px 7vw;}
     .section-head{margin-bottom:44px;}
-    /* mobile hero: show the artwork whole instead of a cropped slice,
-       and put the copy on solid dark below it so it stays readable */
-    .hero{min-height:auto; display:block; padding-top:72px;}
-    .hero-bg{position:relative; inset:auto; height:auto; aspect-ratio:5/2; background-size:contain; background-repeat:no-repeat; background-position:center top; animation:none;}
-    .hero-bg::after{background:linear-gradient(180deg, rgba(5,5,5,0) 45%, rgba(5,5,5,.6) 80%, var(--bg) 100%);}
-    .hero-inner{padding:30px 6vw 26px; max-width:100%;}
+    /* mobile hero: the artwork stays full-bleed behind the copy, re-cropped for a
+       tall screen (portrait composition) with a gradient scrim so the text reads */
+    .hero{min-height:190vw;}
+    .hero-bg{background-image:url('/images/hero-mobile.webp'); background-size:100% auto; background-position:center top;}
+    .hero-bg::after{background:linear-gradient(180deg, rgba(5,5,5,.55) 0%, rgba(5,5,5,.05) 20%, rgba(5,5,5,.16) 38%, rgba(5,5,5,.52) 56%, rgba(5,5,5,.82) 74%, var(--bg) 96%);}
+    .hero-inner{padding:0 6vw 78px;}
     .hero p.lede{font-size:1.02rem; line-height:1.95;}
-    .scroll-hint{position:static; left:auto; transform:none; display:block; text-align:center; margin:0 0 30px;}
   }
 </style>
 </head>
