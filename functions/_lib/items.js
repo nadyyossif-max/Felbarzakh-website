@@ -296,13 +296,38 @@ export function episodePage(tpl, item) {
 
 /* ------------------------------------------------------------ responses */
 
-export function htmlResponse(html) {
+export function htmlResponse(html, status = 200) {
   return new Response(html, {
+    status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=0, must-revalidate',
+      'Cache-Control': status === 200 ? 'public, max-age=0, must-revalidate' : 'no-store',
     },
   });
+}
+
+/* A real 404 in the site's own clothes: Pages would otherwise answer a missing
+   /articles/<slug> with the home page and a 200. */
+export function notFoundPage(tpl) {
+  const head = `<title>الصفحة مش موجودة | في البرزخ</title>
+<link rel="icon" href="/images/logo.jpg">
+<meta name="robots" content="noindex">`;
+  const body = `  <header class="article-hero">
+    <div class="article-hero-bg" style="background-image:url('/images/hero.jpg');"></div>
+    <div class="article-hero-inner">
+      <span class="article-tag">404</span>
+      <h1>الصفحة دي مش موجودة</h1>
+    </div>
+  </header>
+  <main>
+    <div class="article-body"><p>يمكن اللينك يكون قديم أو اتغيّر. ارجع من هنا:</p></div>
+    <div class="article-foot">
+      <a class="btn btn-primary" href="/articles.html">كل المقالات ↗</a>
+      <a class="btn btn-ghost" href="/episodes.html">كل الحلقات ↗</a>
+      <a class="btn btn-ghost" href="/index.html">الرئيسية ↗</a>
+    </div>
+  </main>`;
+  return renderPage(tpl, { head, body });
 }
 
 export function jsonResponse(data, maxAge = 300) {
