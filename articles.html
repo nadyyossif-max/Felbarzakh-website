@@ -169,8 +169,11 @@ function stripMarkdown(s){
     .trim();
 }
 
-function cardHTML(item, index){
-  return `<a class="card" href="/article.html?i=${index}&title=${encodeURIComponent(item.title || '')}">
+function cardHTML(item, index, slug){
+  const href = slug
+    ? '/articles/' + slug
+    : `/article.html?i=${index}&title=${encodeURIComponent(item.title || '')}`;
+  return `<a class="card" href="${href}">
     <div class="thumb-wrap">
       <img class="thumb" src="${item.image || '/images/hero.jpg'}" alt="${item.title || ''}" loading="lazy">
     </div>
@@ -183,10 +186,14 @@ function cardHTML(item, index){
 }
 
 
-fetch('/content/articles.json').then(r => r.json()).then(data => {
+Promise.all([
+  fetch('/content/articles.json').then(r => r.json()),
+  fetch('/content/slugs.json').then(r => r.ok ? r.json() : null).catch(() => null)
+]).then(([data, slugs]) => {
   articlesData = Array.isArray(data.articles) ? data.articles : [];
+  const slugList = (slugs && slugs.articles) || [];
   const container = document.getElementById('articles-container');
-  container.innerHTML = articlesData.map((item, i) => cardHTML(item, i)).join('');
+  container.innerHTML = articlesData.map((item, i) => cardHTML(item, i, slugList[i] && slugList[i].slug)).join('');
 }).catch(e => console.error(e));
 </script>
 

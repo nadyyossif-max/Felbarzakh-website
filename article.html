@@ -213,6 +213,25 @@ const params = new URLSearchParams(window.location.search);
 const wantedTitle = params.get('title');
 const wantedIndex = params.get('i');
 
+/* Generated pages carry the article in the HTML already (window.__STATIC__),
+   so there is nothing to fetch. Old shared links (?title= or ?i=) are sent to
+   the article's own URL, which is what the sitemap and search engines see. */
+if(window.__STATIC__){
+  /* already on the page */
+} else if(wantedTitle || wantedIndex !== null){
+  fetch('/content/slugs.json').then(r => r.ok ? r.json() : null).then(map => {
+    const list = (map && map.articles) || [];
+    const hit = wantedTitle
+      ? list.find(a => (a.title || '').trim() === wantedTitle.trim())
+      : list[parseInt(wantedIndex, 10)];
+    if(hit && hit.slug){ location.replace('/articles/' + hit.slug); return; }
+    loadArticle();
+  }).catch(loadArticle);
+} else {
+  loadArticle();
+}
+
+function loadArticle(){
 fetch('/content/articles.json').then(r => r.json()).then(data => {
   const list = Array.isArray(data.articles) ? data.articles : [];
   let article = null;
@@ -235,6 +254,7 @@ fetch('/content/articles.json').then(r => r.json()).then(data => {
   document.getElementById('article-root').innerHTML =
     `<p style="padding:160px 8vw; text-align:center; color:var(--mist2);">تعذر تحميل المقال.</p>`;
 });
+}
 </script>
 
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b7e315442f8e42949cb13397159288f9"}'></script><!-- End Cloudflare Web Analytics -->

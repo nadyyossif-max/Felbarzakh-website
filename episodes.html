@@ -43,7 +43,7 @@
   .page-head p{color:var(--mist2); max-width:640px; line-height:1.9;}
   main{padding:0 8vw 100px;}
   .cards{display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:26px;}
-  .card{position:relative; border:1px solid rgba(201,168,118,.22); border-radius:2px; overflow:hidden; background:var(--panel); cursor:pointer; transition:border-color .3s, transform .3s;}
+  .card{position:relative; display:block; color:inherit; text-decoration:none; border:1px solid rgba(201,168,118,.22); border-radius:2px; overflow:hidden; background:var(--panel); cursor:pointer; transition:border-color .3s, transform .3s;}
   .card:hover{border-color:var(--gold); transform:translateY(-4px);}
   .card .thumb{width:100%; aspect-ratio:16/9; object-fit:cover; display:block;}
   .card .card-body{padding:28px 30px 32px;}
@@ -108,6 +108,7 @@
     <h2 id="content-modal-title"></h2>
     <p class="def" id="content-modal-text"></p>
     <a href="#" target="_blank" rel="noopener" id="content-modal-link" class="btn btn-primary" style="display:none;">شاهد الحلقة ↗</a>
+    <a href="#" id="content-modal-page" class="btn btn-ghost" style="display:none; margin-top:10px;">صفحة الحلقة ↗</a>
   </div>
 </div>
 
@@ -120,9 +121,11 @@
 document.getElementById('year').textContent = new Date().getFullYear();
 
 let episodesData = [];
+let episodeSlugs = [];
 
-function cardHTML(item, index){
-  return `<div class="card" data-index="${index}">
+function cardHTML(item, index, slug){
+  const href = slug ? '/episodes/' + slug : '/episodes.html';
+  return `<a class="card" href="${href}" data-index="${index}">
     <div class="thumb-wrap">
       <img class="thumb" src="${item.image || '/images/hero.jpg'}" alt="${item.title || ''}" loading="lazy">
     </div>
@@ -131,10 +134,10 @@ function cardHTML(item, index){
       <h3>${item.title || ''}</h3>
       <p>${item.description || ''}</p>
     </div>
-  </div>`;
+  </a>`;
 }
 
-function openContentModal(item){
+function openContentModal(item, index){
   if(!item) return;
   document.getElementById('content-modal-tag').textContent = item.tag || '';
   document.getElementById('content-modal-title').textContent = item.title || '';
@@ -145,6 +148,14 @@ function openContentModal(item){
     linkBtn.style.display = 'inline-flex';
   } else {
     linkBtn.style.display = 'none';
+  }
+  const pageBtn = document.getElementById('content-modal-page');
+  const slug = (episodeSlugs[index] || {}).slug;
+  if(slug){
+    pageBtn.href = '/episodes/' + slug;
+    pageBtn.style.display = 'inline-flex';
+  } else {
+    pageBtn.style.display = 'none';
   }
   document.getElementById('content-modal').classList.add('open');
 }
@@ -157,12 +168,22 @@ document.getElementById('content-modal-close').addEventListener('click', closeCo
 document.querySelector('.glossary-modal-overlay').addEventListener('click', closeContentModal);
 document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeContentModal(); });
 
-fetch('/content/episodes.json').then(r => r.json()).then(data => {
+Promise.all([
+  fetch('/content/episodes.json').then(r => r.json()),
+  fetch('/content/slugs.json').then(r => r.ok ? r.json() : null).catch(() => null)
+]).then(([data, slugs]) => {
   episodesData = Array.isArray(data.episodes) ? data.episodes : [];
+  episodeSlugs = (slugs && slugs.episodes) || [];
   const container = document.getElementById('episodes-container');
-  container.innerHTML = episodesData.map((item, i) => cardHTML(item, i)).join('');
+  container.innerHTML = episodesData.map((item, i) => cardHTML(item, i, episodeSlugs[i] && episodeSlugs[i].slug)).join('');
   container.querySelectorAll('.card').forEach(card => {
-    card.addEventListener('click', () => openContentModal(episodesData[parseInt(card.dataset.index)]));
+    card.addEventListener('click', (e) => {
+      /* the card is a real link to the episode's page; a plain click keeps
+         opening the quick-look modal exactly as before */
+      if(e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+      e.preventDefault();
+      openContentModal(episodesData[parseInt(card.dataset.index)], parseInt(card.dataset.index));
+    });
   });
 }).catch(e => console.error(e));
 </script>
