@@ -1,7 +1,7 @@
 // functions/sitemap.xml.js  ->  /sitemap.xml
 // Generated from the same content JSON as the pages, so every article and
 // episode is in it the moment it is published.
-import { loadItems, articleURL, episodeURL, SITE } from './_lib/items.js';
+import { loadItems, articleURL, episodeURL, SITE, SECURITY_HEADERS } from './_lib/items.js';
 
 const STATIC_PAGES = ['/', '/episodes', '/articles', '/glossary', '/impossible-links', '/files', '/portfolio', '/majlis'];
 
@@ -26,6 +26,7 @@ ${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      ...SECURITY_HEADERS,
     },
   });
 }

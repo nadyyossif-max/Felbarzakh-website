@@ -296,12 +296,23 @@ export function episodePage(tpl, item) {
 
 /* ------------------------------------------------------------ responses */
 
+/* _headers only applies to static files, so a page served by a Function has
+   to carry the same security headers itself. Keep in step with _headers. */
+export const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
+};
+
 export function htmlResponse(html, status = 200) {
   return new Response(html, {
     status,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': status === 200 ? 'public, max-age=0, must-revalidate' : 'no-store',
+      ...SECURITY_HEADERS,
     },
   });
 }
@@ -335,6 +346,7 @@ export function jsonResponse(data, maxAge = 300) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': `public, max-age=${maxAge}`,
+      ...SECURITY_HEADERS,
     },
   });
 }
