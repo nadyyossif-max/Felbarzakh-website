@@ -1,15 +1,27 @@
 // functions/api/community/users/[username].js
 // GET -> public profile for a username: basic info + stats + their recent posts.
 // Never exposes email, password data, or any private field.
+//
+// Pages hands a path segment over exactly as it arrived in the URL, still
+// percent-encoded. The profile link encodes the name so that Arabic usernames
+// survive the trip, which means the endpoint has to decode it again: without
+// that, "يوسف" arrived as "%D9%8A%D9%88%D8%B3%D9%81" and matched nobody, and
+// every member whose name is not plain ASCII looked like a missing profile.
 export async function onRequestGet(context) {
   const { params, env } = context;
   const db = env.DB;
-  const username = (params.username || '').trim();
+  const username = decodeSegment(params.username);
   if (!username) return json({ error: 'اسم مستخدم غير صالح.' }, 400);
 
-  const user = await db.prepare(
+  let user = await db.prepare(
     'SELECT id, username, avatar_url, bio, created_at, reputation, is_admin FROM users WHERE username = ? AND is_banned = 0'
   ).bind(username).first();
+  // A link that was typed or pasted by hand can differ only in case.
+  if (!user) {
+    user = await db.prepare(
+      'SELECT id, username, avatar_url, bio, created_at, reputation, is_admin FROM users WHERE username = ? COLLATE NOCASE AND is_banned = 0'
+    ).bind(username).first();
+  }
   if (!user) return json({ error: 'المستخدم غير موجود.' }, 404);
 
   const { results: badges } = await db.prepare(
@@ -47,6 +59,18 @@ export async function onRequestGet(context) {
   };
 
   return json({ user, stats, posts, badges });
+}
+
+// A path segment as Pages delivers it: still encoded. Decoding a name that
+// needs no decoding is a no-op, and a malformed one is used as it came.
+function decodeSegment(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch (e) {
+    return raw;
+  }
 }
 
 function json(data, status = 200) {
