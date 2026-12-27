@@ -7,7 +7,7 @@
 // survive the trip, which means the endpoint has to decode it again: without
 // that, "يوسف" arrived as "%D9%8A%D9%88%D8%B3%D9%81" and matched nobody, and
 // every member whose name is not plain ASCII looked like a missing profile.
-import { ensurePresence, onlineFlagSQL } from './_lib/presence.js';
+import { ensurePresence, onlineFlagSQL } from '../_lib/presence.js';
 
 export async function onRequestGet(context) {
   const { params, env } = context;
