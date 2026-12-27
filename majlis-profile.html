@@ -211,6 +211,7 @@ function renderPage(){
     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
       <a class="btn btn-ghost" href="/majlis-space?u=${encodeURIComponent(profileUser.username)}">المساحة الشخصية ↗</a>
       <a class="btn btn-ghost" href="/majlis-notebook?u=${encodeURIComponent(profileUser.username)}">دفتر البرزخ ↗</a>
+      ${!isOwn && currentUser ? `<a class="btn btn-ghost" href="/majlis-chat?u=${encodeURIComponent(profileUser.username)}">✉️ ابعت رسالة</a>` : ''}
     </div>
     <p class="profile-bio${profileUser.bio ? '' : ' empty'}">${profileUser.bio ? escapeHTML(profileUser.bio) : 'من غير نبذة لسه.'}</p>
 
