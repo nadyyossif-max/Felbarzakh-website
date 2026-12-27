@@ -12,6 +12,24 @@
 import { recordMailFailure } from './recovery.js';
 import { sendMail } from './mail.js';
 
+// The row the admin panel reads. A plain INSERT in its own try/catch, so a
+// broken helper can never be the reason a failure goes unrecorded. The host is
+// appended because the same site is served from production and from preview
+// deployments, and which one a member hit decides which relay they used.
+export async function recordMailFailureRow(db, { userId, username, email, kind, mail, host }) {
+  const provider = (mail && mail.provider) || null;
+  const attempts = (mail && mail.attempts) || 0;
+  let error = String((mail && (mail.error || mail.reason)) || 'unknown');
+  if (host) error += ' [host ' + host + ']';
+  try {
+    await db.prepare(
+      'INSERT INTO mail_failures (user_id, username, email, kind, provider, attempts, error) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).bind(userId || null, username || null, String(email || ''), kind || 'verify', provider, attempts, error.slice(0, 500)).run();
+  } catch (e) {
+    console.error('could not record mail failure', e && e.message);
+  }
+}
+
 export async function reportMailFailure(env, db, { userId, username, email, kind, result }) {
   const provider = (result && result.provider) || null;
   const attempts = (result && result.attempts) || 0;

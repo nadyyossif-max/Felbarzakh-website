@@ -51,31 +51,29 @@ export async function sendMail(env, { to, subject, text, html }) {
   if (!provider) return { sent: false, reason: 'not-configured' };
   if (!to) return { sent: false, reason: 'no-recipient' };
 
-  // Two attempts: a single transient failure (a slow token call, a 5xx from
-  // the provider) should not cost a member his code. The second attempt is
-  // reported with whatever the provider said.
-  let lastError = null;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      if (provider === 'stub') {
-        console.log('[mail stub] would send to', to, '|', subject);
-        return { sent: true, provider, attempts: attempt };
-      }
-      if (provider === 'gmail') {
-        await sendViaGmail(env, { to, subject, text, html });
-      } else if (provider === 'apps_script') {
-        await sendViaAppsScript(env, { to, subject, text, html });
-      } else {
-        await sendViaBrevo(env, { to, subject, text, html });
-      }
+  // One attempt, with a timeout generous enough for Google to start the script.
+  // A retry inside the same request only doubles how long the member waits, and
+  // it does not help: when the relay is slow, the first call is the one that
+  // eventually lands, and a second one just queues behind it.
+  const attempt = 1;
+  try {
+    if (provider === 'stub') {
+      console.log('[mail stub] would send to', to, '|', subject);
       return { sent: true, provider, attempts: attempt };
-    } catch (e) {
-      lastError = (e && e.message) || String(e);
-      console.error('sendMail failed', provider, 'attempt', attempt, 'to', to, lastError);
-      if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 500));
     }
+    if (provider === 'gmail') {
+      await sendViaGmail(env, { to, subject, text, html });
+    } else if (provider === 'apps_script') {
+      await sendViaAppsScript(env, { to, subject, text, html });
+    } else {
+      await sendViaBrevo(env, { to, subject, text, html });
+    }
+    return { sent: true, provider, attempts: attempt };
+  } catch (e) {
+    const message = (e && e.message) || String(e);
+    console.error('sendMail failed', provider, 'to', to, message);
+    return { sent: false, provider, reason: 'send-failed', error: message, attempts: attempt };
   }
-  return { sent: false, provider, reason: 'send-failed', error: lastError, attempts: 2 };
 }
 
 /* ------------------------------------------------------------------ gmail */
@@ -181,10 +179,11 @@ async function sendViaGmail(env, message) {
 
 /* --------------------------------------------------------------- timeouts */
 
-// A provider that never answers must not hold the request open: without this
-// the await sits there, the caller is cut off, and the failure is never seen by
-// anything that could report it.
-const PROVIDER_TIMEOUT_MS = 8000;
+// A provider that never answers must not hold the request open for ever, but
+// the ceiling has to be above Google's worst case: an Apps Script web app that
+// is slow to start can take many seconds before it runs the script, and cutting
+// it off early means the mail never goes out and nothing records why.
+const PROVIDER_TIMEOUT_MS = 25000;
 
 async function fetchWithTimeout(url, options = {}, ms = PROVIDER_TIMEOUT_MS) {
   const controller = new AbortController();

@@ -6,7 +6,7 @@ import { hashPassword, randomToken, sessionCookie } from './_lib/crypto.js';
 import { verifyTurnstile } from './_lib/turnstile.js';
 import { ensureRecoverySchema, issueCode } from './_lib/recovery.js';
 import { mailConfigured, sendMail } from './_lib/mail.js';
-import { notifyMailFailure } from './_lib/mail-alerts.js';
+import { notifyMailFailure, recordMailFailureRow } from './_lib/mail-alerts.js';
 import { verifyCodeEmail } from './_lib/emails.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
@@ -86,7 +86,7 @@ export async function onRequestPost(context) {
     }
     codeSent = !!(mail && mail.sent);
     if (!codeSent) {
-      await recordMailFailureRow(db, { userId, username, email, kind: 'verify', mail });
+      await recordMailFailureRow(db, { userId, username, email, kind: 'verify', mail, host: new URL(request.url).host });
       // The bell, the Telegram ping and the owner's copy must not delay or
       // cancel the response; waitUntil keeps them alive after it.
       const notify = notifyMailFailure(env, db, { userId, username, email, kind: 'verify', result: mail });
@@ -115,21 +115,6 @@ export async function onRequestPost(context) {
     201,
     { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) }
   );
-}
-
-// The row the admin panel reads. A plain INSERT in its own try/catch, so a
-// broken helper can never be the reason a failure goes unrecorded.
-async function recordMailFailureRow(db, { userId, username, email, kind, mail }) {
-  const provider = (mail && mail.provider) || null;
-  const attempts = (mail && mail.attempts) || 0;
-  const error = String((mail && (mail.error || mail.reason)) || 'unknown').slice(0, 500);
-  try {
-    await db.prepare(
-      'INSERT INTO mail_failures (user_id, username, email, kind, provider, attempts, error) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).bind(userId, username, email, kind, provider, attempts, error).run();
-  } catch (e) {
-    console.error('could not record mail failure', e && e.message);
-  }
 }
 
 async function sendVerificationCode(env, db, userId, username, email) {

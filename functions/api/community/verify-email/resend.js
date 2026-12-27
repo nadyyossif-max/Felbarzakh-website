@@ -6,6 +6,7 @@ import { ensureRecoverySchema, issueCode, resendWaitSeconds } from '../_lib/reco
 import { tooMany, note } from '../_lib/limits.js';
 import { mailConfigured, sendMail } from '../_lib/mail.js';
 import { verifyCodeEmail } from '../_lib/emails.js';
+import { notifyMailFailure, recordMailFailureRow } from '../_lib/mail-alerts.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -42,6 +43,24 @@ export async function onRequestPost(context) {
     const message = verifyCodeEmail({ username: user.username, code, siteUrl });
     const sent = await sendMail(env, { to: user.email, ...message });
     if (!sent.sent) {
+      // Same record as a failed registration: a code that never went out has to
+      // leave a trace the admin panel shows, whichever route asked for it.
+      await recordMailFailureRow(db, {
+        userId: user.id,
+        username: user.username,
+        email: user.email,
+        kind: 'verify',
+        mail: sent,
+        host: new URL(request.url).host,
+      });
+      const notify = notifyMailFailure(env, db, {
+        userId: user.id,
+        username: user.username,
+        email: user.email,
+        kind: 'verify',
+        result: sent,
+      });
+      if (context.waitUntil) context.waitUntil(notify); else await notify;
       return json(
         { error: 'مقدرناش نبعت الكود دلوقتي. جرّب تاني بعد شوية.', send_failed: true },
         502
