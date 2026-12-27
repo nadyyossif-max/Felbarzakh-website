@@ -54,16 +54,6 @@
   .search-field input{width:100%; padding:11px 14px; font-family:'Cairo'; font-size:.9rem; background:var(--black); border:1px solid rgba(201,168,118,.3); border-radius:2px; color:var(--text);}
   .search-field input:focus{outline:none; border-color:var(--gold);}
   .count-line{color:var(--mist2); font-size:.8rem; margin-bottom:16px;}
-  .count-line:empty{display:none;}
-
-  .tabs{display:flex; align-items:center; gap:26px; margin:24px 0 0; border-bottom:1px solid rgba(201,168,118,.18);}
-  .tab{display:inline-flex; align-items:center; gap:8px; background:transparent; border:none; border-bottom:2px solid transparent; margin-bottom:-1px; padding:11px 2px; cursor:pointer; font-family:'Cairo'; font-size:.88rem; color:var(--mist2); transition:color .2s, border-color .2s;}
-  .tab:hover{color:var(--gold-bright);}
-  .tab[aria-selected="true"]{color:var(--gold-bright); border-bottom-color:var(--gold); font-weight:600;}
-  .tab-count{font-size:.72rem; line-height:1.6; color:var(--mist2); border:1px solid rgba(201,168,118,.28); border-radius:11px; padding:0 8px; min-width:22px; text-align:center;}
-  .tab[aria-selected="true"] .tab-count{color:var(--gold-bright); border-color:rgba(201,168,118,.5);}
-  .tab-dot{width:6px; height:6px; border-radius:50%; background:#4ad07a; box-shadow:0 0 0 2px rgba(74,208,122,.18);}
-  .tab-dot.off{background:transparent; box-shadow:none; border:1px solid rgba(201,168,118,.35);}
 
   .member-list{border:1px solid rgba(201,168,118,.18); border-radius:4px; overflow:hidden;}
   .member-row{display:flex; align-items:center; gap:14px; padding:15px 18px; border-bottom:1px solid rgba(201,168,118,.1); background:rgba(201,168,118,.02);}
@@ -125,16 +115,10 @@ let me = null;
 let members = [];
 let nextCursor = null;
 let total = 0;
-let allTotal = 0;
 let onlineCount = 0;
 let query = '';
 let searchTimer = null;
 let loading = false;
-// «الأعضاء» or «online». Remembered in this tab so coming back to the
-// directory keeps the member on the tab they picked.
-const TAB_KEY = 'majlis-members-tab';
-let tab = 'all';
-try { if(sessionStorage.getItem(TAB_KEY) === 'online') tab = 'online'; } catch(e){}
 
 function escapeHTML(str){
   const div = document.createElement('div');
@@ -197,56 +181,32 @@ function rowHTML(m){
   </div>`;
 }
 
-function updateTabCounts(){
-  const allEl = document.getElementById('tab-count-all');
-  const onlineEl = document.getElementById('tab-count-online');
-  if(allEl) allEl.textContent = String(allTotal || 0);
-  if(onlineEl) onlineEl.textContent = String(onlineCount || 0);
-  const dot = document.getElementById('tab-dot-online');
-  if(dot) dot.className = onlineCount > 0 ? 'tab-dot' : 'tab-dot off';
-}
-
 function renderList(){
   const box = document.getElementById('member-list');
   const countEl = document.getElementById('count-line');
   const moreWrap = document.getElementById('load-more-wrap');
 
-  updateTabCounts();
-
   if(!members.length){
-    if(query && tab === 'online'){
-      box.innerHTML = '<p class="empty-state">مفيش حد أونلاين بالاسم ده دلوقتي.</p>';
-    } else if(query){
-      box.innerHTML = '<p class="empty-state">مفيش عضو بالاسم ده.</p>';
-    } else if(tab === 'online'){
-      box.innerHTML = '<p class="empty-state">محدش أونلاين دلوقتي.<br>لما حد يفتح المجلس هتلاقيه هنا على طول.</p>';
-    } else {
-      box.innerHTML = '<p class="empty-state">لسه مفيش أعضاء غيرك.</p>';
-    }
+    box.innerHTML = `<p class="empty-state">${query ? 'مفيش عضو بالاسم ده.' : 'لسه مفيش أعضاء غيرك.'}</p>`;
     countEl.textContent = '';
     if(moreWrap) moreWrap.style.display = 'none';
     return;
   }
 
   box.innerHTML = members.map(rowHTML).join('');
-  // The counts live on the tabs now; this line only speaks when a search is on.
-  countEl.textContent = query
+  const shownCount = query
     ? arabicCount(members.length, { zero: 'مفيش نتائج', one: 'نتيجة واحدة', two: 'نتيجتين', few: 'نتائج', many: 'نتيجة' })
-    : '';
+    : arabicCount(total, { zero: 'مفيش أعضاء لسه', one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضو' });
+  countEl.innerHTML = escapeHTML(shownCount) + (onlineCount > 0
+    ? ' · <span class="online-chip">' + escapeHTML(arabicCount(onlineCount, { zero: '', one: 'عضو أونلاين دلوقتي', two: 'عضوين أونلاين دلوقتي', few: 'أعضاء أونلاين دلوقتي', many: 'عضو أونلاين دلوقتي' })) + '</span>'
+    : '');
   if(moreWrap) moreWrap.style.display = (!query && nextCursor) ? 'block' : 'none';
-}
-
-function listPath(extra){
-  const parts = [];
-  if(query) parts.push(`q=${encodeURIComponent(query)}`);
-  if(tab === 'online') parts.push('online=1');
-  if(extra) parts.push(extra);
-  return '/members' + (parts.length ? '?' + parts.join('&') : '');
 }
 
 async function loadFirstPage(){
   loading = true;
-  const { ok, data } = await api(listPath());
+  const path = query ? `/members?q=${encodeURIComponent(query)}` : '/members';
+  const { ok, data } = await api(path);
   loading = false;
   if(!ok){
     document.getElementById('member-list').innerHTML =
@@ -255,10 +215,8 @@ async function loadFirstPage(){
   }
   members = data.members || [];
   nextCursor = data.next_cursor || null;
-  // A search reply carries no total, so the tab counts keep what they had.
-  if(data.total != null) total = data.total;
-  if(data.all_total != null) allTotal = data.all_total;
-  if(data.online_count != null) onlineCount = data.online_count;
+  total = data.total || 0;
+  onlineCount = data.online_count || 0;
   renderList();
 }
 
@@ -267,14 +225,12 @@ async function loadMore(){
   loading = true;
   const btn = document.getElementById('load-more-btn');
   if(btn){ btn.disabled = true; btn.textContent = 'بنجيب...'; }
-  const { ok, data } = await api(listPath(`cursor=${nextCursor}`));
+  const { ok, data } = await api(`/members?cursor=${nextCursor}`);
   loading = false;
   if(ok){
     members = members.concat(data.members || []);
     nextCursor = data.next_cursor || null;
-    if(data.total != null) total = data.total;
-    if(data.all_total != null) allTotal = data.all_total;
-    if(data.online_count != null) onlineCount = data.online_count;
+    total = data.total || total;
     renderList();
     const again = document.getElementById('load-more-btn');
     if(again){ again.disabled = false; again.textContent = 'تحميل المزيد'; }
@@ -290,16 +246,6 @@ function renderPage(){
       <div class="threshold"><span>المجلس</span></div>
       <h1>أعضاء المجلس</h1>
       <p>كل اللي سجّلوا في مجلس البرزخ. دوّر على اسم، أو ابعت رسالة لأي عضو من هنا على طول.</p>
-    </div>
-
-    <div class="tabs" role="tablist" aria-label="أعضاء المجلس">
-      <button class="tab" role="tab" id="tab-all" data-tab="all" aria-selected="true">
-        الأعضاء <span class="tab-count" id="tab-count-all">0</span>
-      </button>
-      <button class="tab" role="tab" id="tab-online" data-tab="online" aria-selected="false">
-        <span class="tab-dot off" id="tab-dot-online" aria-hidden="true"></span>
-        الأونلاين دلوقتي <span class="tab-count" id="tab-count-online">0</span>
-      </button>
     </div>
 
     <div class="members-tools">
@@ -328,33 +274,6 @@ function renderPage(){
   document.getElementById('load-more-wrap').addEventListener('click', (e) => {
     if(e.target && e.target.id === 'load-more-btn') loadMore();
   });
-
-  document.querySelectorAll('.tab').forEach((btn) => {
-    btn.addEventListener('click', () => selectTab(btn.dataset.tab));
-  });
-
-  applyTabState();
-}
-
-function applyTabState(){
-  document.querySelectorAll('.tab').forEach((btn) => {
-    const on = btn.dataset.tab === tab;
-    btn.setAttribute('aria-selected', on ? 'true' : 'false');
-    btn.tabIndex = on ? 0 : -1;
-  });
-}
-
-function selectTab(next){
-  if(next !== 'all' && next !== 'online') return;
-  if(next === tab) return;
-  tab = next;
-  try { sessionStorage.setItem(TAB_KEY, tab); } catch(e){}
-  applyTabState();
-  members = [];
-  nextCursor = null;
-  const box = document.getElementById('member-list');
-  if(box) box.innerHTML = '<p class="empty-state">بنجيب...</p>';
-  loadFirstPage();
 }
 
 async function init(){
@@ -378,12 +297,6 @@ async function init(){
 
   renderPage();
   await loadFirstPage();
-  // Coming back to the tab is the moment the online list is most likely stale,
-  // so refresh it then rather than running a timer.
-  window.addEventListener('focus', () => {
-    if(tab !== 'online' || query || loading) return;
-    loadFirstPage();
-  });
   if(window.startPresence) window.startPresence();
 }
 
