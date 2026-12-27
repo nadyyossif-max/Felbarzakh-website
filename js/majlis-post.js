@@ -63,6 +63,16 @@ const FLAG_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>';
 const REPLY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 17l-5-5 5-5M4 12h11a5 5 0 0 1 5 5v2"/></svg>';
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -124,7 +134,7 @@ function renderPage(){
       <span class="post-cat">${escapeHTML(p.category)}</span>
     </div>
     <h1 id="post-title">${escapeHTML(p.title)}</h1>
-    ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" alt="" style="width:100%; aspect-ratio:16/9; max-height:480px; object-fit:cover; border-radius:2px; margin-bottom:24px; display:block; background:var(--panel);" loading="lazy">` : ''}
+    ${p.image_url ? `<img src="${escapeHTML(uploadSrc(p.image_url))}" alt="" style="width:100%; aspect-ratio:16/9; max-height:480px; object-fit:cover; border-radius:2px; margin-bottom:24px; display:block; background:var(--panel);" loading="lazy">` : ''}
     <div id="post-body">${escapeHTML(p.body)}</div>
     <div class="post-actions">
       <div class="reaction-bar" data-target-type="post" data-target-id="${p.id}">

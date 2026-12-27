@@ -10,6 +10,16 @@ let nextCursor = null;
 const HEART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 20.5s-7.5-4.6-9.7-9C.8 8 2 4.7 5.2 4c2.1-.5 3.9.4 4.9 1.9C11.1 4.4 12.9 3.5 15 4c3.2.7 4.4 4 3 7.5-2.2 4.4-6 9-6 9z"/></svg>';
 const COMMENT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v11H8l-4 4V5z"/></svg>';
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -49,7 +59,7 @@ function renderAuthArea(){
           <div class="notif-dropdown" id="notif-dropdown" style="display:none;"></div>
         </div>
         ${currentUser.avatar_url
-          ? `<img class="avatar" src="${escapeHTML(currentUser.avatar_url)}" alt="">`
+          ? `<img class="avatar" src="${escapeHTML(uploadSrc(currentUser.avatar_url))}" alt="">`
           : `<span class="avatar-fallback">${escapeHTML(currentUser.username.charAt(0))}</span>`}
         <a class="uname" href="/majlis-profile?u=${encodeURIComponent(currentUser.username)}">${escapeHTML(currentUser.username)}</a>${currentUser.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
         <a class="btn btn-ghost btn-small" href="/majlis-chat">الرسائل</a>
@@ -425,7 +435,9 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
         submitBtn.disabled = false; imageStatus.textContent = ''; return;
       }
       imageUrl = upData.url;
-      imageStatus.textContent = 'الصورة اتحملت — بتظهر على الموقع خلال نصف دقيقة تقريبًا بعد النشر.';
+      imageStatus.textContent = upData.ready === false
+        ? 'الصورة اتحملت وبتتنشر دلوقتي — هتظهر خلال لحظة.'
+        : 'الصورة اتحملت.';
     }
 
     const res = await fetch(`${API}/posts`, {
@@ -476,7 +488,7 @@ function postCardHTML(p){
   return `<div class="post-card${pinned}" data-href="/majlis-post?id=${p.id}">
     <div class="post-top">
       ${p.avatar_url
-        ? `<img class="avatar" style="width:24px;height:24px;" src="${escapeHTML(p.avatar_url)}" alt="">`
+        ? `<img class="avatar" style="width:24px;height:24px;" src="${escapeHTML(uploadSrc(p.avatar_url))}" alt="">`
         : `<span class="avatar-fallback" style="width:24px;height:24px;font-size:.8rem;">${escapeHTML((p.username||'?').charAt(0))}</span>`}
       <a class="uname" href="/majlis-profile?u=${encodeURIComponent(p.username)}">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
       <span class="dot">·</span>
@@ -485,7 +497,7 @@ function postCardHTML(p){
     </div>
     <h3>${escapeHTML(p.title)}</h3>
     <p class="excerpt">${escapeHTML(p.body)}</p>
-    ${p.image_url ? `<img src="${escapeHTML(p.image_url)}" alt="" style="width:100%; aspect-ratio:16/9; max-height:220px; object-fit:cover; border-radius:2px; margin-bottom:14px; display:block; background:var(--panel);" loading="lazy">` : ''}
+    ${p.image_url ? `<img src="${escapeHTML(uploadSrc(p.image_url))}" alt="" style="width:100%; aspect-ratio:16/9; max-height:220px; object-fit:cover; border-radius:2px; margin-bottom:14px; display:block; background:var(--panel);" loading="lazy">` : ''}
     <div class="post-meta">
       <span class="stat">${HEART_ICON} ${p.like_count}</span>
       <span class="stat">${COMMENT_ICON} ${p.comment_count}</span>

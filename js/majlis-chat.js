@@ -9,6 +9,16 @@ let lastMessageId = 0;
 let pollTimer = null;
 let searchTimer = null;
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -52,7 +62,7 @@ function dayOf(iso){
 function avatarHTML(user, cls){
   const klass = cls || 'avatar';
   if(user && user.avatar_url){
-    return `<img class="${klass}" src="${escapeHTML(user.avatar_url)}" alt="">`;
+    return `<img class="${klass}" src="${escapeHTML(uploadSrc(user.avatar_url))}" alt="">`;
   }
   const letter = (user && user.username ? user.username.charAt(0) : '?');
   return `<span class="avatar-fallback">${escapeHTML(letter)}</span>`;

@@ -212,4 +212,11 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /images/*
-  Cache-Control: public, max-age=2592000
+  Cache-Control: public, max-age=86400
+
+# Uploads never change in place (the uploader writes a new name each time), so
+# these can be kept for good. Anything missing under this folder answers 404
+# no-store from functions/images/community-uploads/[[path]].js instead of the
+# site's page, so a browser cannot keep a page as if it were a picture.
+/images/community-uploads/*
+  Cache-Control: public, max-age=31536000, immutable

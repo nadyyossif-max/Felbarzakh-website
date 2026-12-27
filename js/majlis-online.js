@@ -7,6 +7,16 @@ let nextCursor = null;
 let onlineCount = 0;
 let loading = false;
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -53,7 +63,7 @@ async function api(path){
 }
 
 function avatarHTML(m){
-  if(m.avatar_url) return `<img class="avatar" src="${escapeHTML(m.avatar_url)}" alt="">`;
+  if(m.avatar_url) return `<img class="avatar" src="${escapeHTML(uploadSrc(m.avatar_url))}" alt="">`;
   return `<span class="avatar-fallback">${escapeHTML((m.username || '?').charAt(0))}</span>`;
 }
 

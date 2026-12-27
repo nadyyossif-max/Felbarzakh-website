@@ -9,6 +9,16 @@ const BADGE_LABELS = {
   council: { label: 'عضو مجلس البرزخ', icon: '🏛️' },
 };
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -83,7 +93,7 @@ async function init(){
   const follows = followsRes.follows || [];
 
   const avatarHTML = user.avatar_url
-    ? `<img class="avatar-lg" src="${escapeHTML(user.avatar_url)}" alt="">`
+    ? `<img class="avatar-lg" src="${escapeHTML(uploadSrc(user.avatar_url))}" alt="">`
     : `<div class="avatar-lg-fallback">${escapeHTML((user.username || '؟')[0])}</div>`;
 
   const joinedDate = new Date(user.created_at + 'Z').toLocaleDateString('ar-EG', { year: 'numeric', month: 'long' });

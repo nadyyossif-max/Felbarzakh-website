@@ -7,6 +7,16 @@ let currentUser = null;
 let profileUser = null;
 let profilePosts = [];
 
+// A version marker on uploaded pictures: a browser that once kept an old answer
+// for that path asks for it again instead of showing a blank box.
+const UPLOAD_VERSION = '2';
+function uploadSrc(url){
+  if(!url) return '';
+  const s = String(url);
+  if(s.indexOf('/images/community-uploads/') === -1) return s;
+  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -80,7 +90,7 @@ function renderPage(){
   main.innerHTML = `
     <div class="profile-head">
       ${profileUser.avatar_url
-        ? `<img class="avatar-lg" src="${escapeHTML(profileUser.avatar_url)}" alt="">`
+        ? `<img class="avatar-lg" src="${escapeHTML(uploadSrc(profileUser.avatar_url))}" alt="">`
         : `<span class="avatar-lg-fallback">${escapeHTML(profileUser.username.charAt(0))}</span>`}
       <div>
         <h1>${profileUser.online ? '<span class="dot-online" title="أونلاين دلوقتي"></span>' : ''}${escapeHTML(profileUser.username)}${profileUser.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}</h1>
@@ -144,7 +154,9 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
         submitBtn.disabled = false; statusEl.textContent = ''; return;
       }
       avatar_url = upData.url;
-      statusEl.textContent = 'الصورة اتحملت — هتظهر خلال نصف دقيقة تقريبًا.';
+      statusEl.textContent = upData.ready === false
+        ? 'الصورة اتحملت وبتتنشر دلوقتي — هتظهر خلال لحظة.'
+        : 'الصورة اتحملت.';
     }
 
     const res = await fetch(`${API}/profile`, {
