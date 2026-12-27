@@ -49,7 +49,7 @@ export async function onRequestPost(context) {
     await ensureRecoverySchema(db);
     const row = await findToken(db, token, 'reset');
     if (!row) {
-      return json({ error: 'اللينك ده انتهت صلاحيته أو اتستخدم قبل كده. اطلب لينك جديد من إدارة المجلس.' }, 400);
+      return json({ error: 'اللينك ده انتهت صلاحيته أو اتستخدم قبل كده. تقدر تعيّن كلمة مرور جديدة من صفحة الدخول: «نسيت كلمة المرور؟».' }, 400);
     }
 
     const { hash, salt } = await hashPassword(password);
@@ -63,7 +63,7 @@ export async function onRequestPost(context) {
     return json({ ok: true }, 200);
   } catch (e) {
     console.error('password reset failed', e);
-    return json({ error: 'حصلت مشكلة، جرّب تاني أو كلّم إدارة المجلس.' }, 500);
+    return json({ error: 'حصلت مشكلة، جرّب تاني.' }, 500);
   }
 }
 

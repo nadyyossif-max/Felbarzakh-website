@@ -18,6 +18,25 @@ export function verifyCodeEmail({ username, code, siteUrl }) {
   return { subject, text, html: htmlBody(subject, text, code) };
 }
 
+export function resetCodeEmail({ username, code, siteUrl }) {
+  const subject = 'كود إعادة تعيين كلمة المرور | مجلس البرزخ';
+  const text = [
+    `أهلًا ${username}،`,
+    '',
+    `وصلنا طلب لإعادة تعيين كلمة المرور بتاعتك في مجلس البرزخ.`,
+    '',
+    `كود إعادة التعيين: ${code}`,
+    '',
+    `ارجع لمجلس البرزخ، من صفحة الدخول اضغط «نسيت كلمة المرور؟»، اكتب بريدك، وحط الكود ده مع كلمة المرور الجديدة.`,
+    `الكود صالح ${CODE_TTL_MINUTES} دقيقة، وبعد ما تحط كلمة المرور الجديدة كل الأجهزة اللي داخلة بحسابك هتخرج.`,
+    '',
+    `لو مش إنت اللي طلبت، متعملش حاجة، ومحصلش أي تغيير.`,
+    '',
+    siteUrl,
+  ].join('\n');
+  return { subject, text, html: htmlBody(subject, text, code) };
+}
+
 export function resetLinkEmail({ username, url, siteUrl }) {
   const subject = 'لينك إعادة تعيين كلمة المرور | مجلس البرزخ';
   const text = [

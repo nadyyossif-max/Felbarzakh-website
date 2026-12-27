@@ -1,24 +1,17 @@
 // functions/api/community/password/forgot.js
-// POST { email } -> mails a reset link when mail is configured.
+// POST { email } -> mails a 6-digit code that resets the password.
 //
 // The answer is identical whether or not the address has an account, and the
 // lookup runs either way, so neither the body nor the timing can be used to
-// discover who is registered.
-//
-// With no mail provider configured nothing is sent and the answer tells the
-// member to ask the admin, who hands over a one-time link from the panel.
-import { ensureRecoverySchema, issueToken, RESET_TTL_MINUTES } from '../_lib/recovery.js';
+// discover who is registered. The member is never told to contact anyone: they
+// type their address, they get a code, they use it.
+import { ensureRecoverySchema, issueCode, CODE_TTL_MINUTES } from '../_lib/recovery.js';
 import { mailConfigured, sendMail } from '../_lib/mail.js';
-import { resetLinkEmail } from '../_lib/emails.js';
+import { resetCodeEmail } from '../_lib/emails.js';
 
-const ADMIN_MESSAGE =
-  'إرسال الإيميلات لسه مش متظبط في الموقع، فمقدرناش نبعتلك لينك دلوقتي. ' +
-  'كلّم إدارة المجلس وهيبعتولك لينك إعادة تعيين بنفسهم. اللينك صالح ٦٠ دقيقة وباستخدام واحد، ' +
-  'وبعد ما تحط كلمة مرور جديدة كل الأجهزة اللي داخلة بحسابك هتخرج.';
-
-const MAIL_MESSAGE =
-  'لو الإيميل ده مسجل عندنا، هيوصلك عليه لينك لإعادة تعيين كلمة المرور خلال دقيقة. ' +
-  'اللينك صالح ٦٠ دقيقة وباستخدام واحد بس. لو مش لاقيه، بص في الـ Spam أو كلّم إدارة المجلس.';
+const MESSAGE =
+  'لو الإيميل ده مسجل عندنا، بعتنالك كود 6 أرقام على بريدك. ' +
+  'حطه تحت مع كلمة المرور الجديدة. الكود صالح ربع ساعة، ولو مش لاقيه بص في الـ Spam.';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -31,7 +24,6 @@ export async function onRequestPost(context) {
     /* an empty body is answered the same way: nothing here reveals anything */
   }
   const email = String(body.email || '').trim().toLowerCase();
-  const canMail = !!mailConfigured(env);
 
   if (email && db) {
     const send = (async () => {
@@ -39,12 +31,13 @@ export async function onRequestPost(context) {
         await ensureRecoverySchema(db);
         const user = await db.prepare('SELECT id, username, email FROM users WHERE email = ?').bind(email).first();
         if (!user) return;
-        if (!canMail) return;
-
-        const { token } = await issueToken(db, user.id, 'reset', RESET_TTL_MINUTES);
+        if (!mailConfigured(env)) {
+          console.error('password reset code not sent: no mail provider configured');
+          return;
+        }
+        const { code } = await issueCode(db, user.id, 'reset', CODE_TTL_MINUTES);
         const siteUrl = new URL(request.url).origin;
-        const url = `${siteUrl}/reset?token=${encodeURIComponent(token)}`;
-        const message = resetLinkEmail({ username: user.username, url, siteUrl });
+        const message = resetCodeEmail({ username: user.username, code, siteUrl });
         await sendMail(env, { to: user.email, ...message });
       } catch (e) {
         /* never let this endpoint answer differently because something broke */
@@ -54,7 +47,7 @@ export async function onRequestPost(context) {
     if (context.waitUntil) context.waitUntil(send); else await send;
   }
 
-  return json({ ok: true, message: canMail ? MAIL_MESSAGE : ADMIN_MESSAGE, mail: canMail });
+  return json({ ok: true, message: MESSAGE });
 }
 
 function json(data, status = 200) {

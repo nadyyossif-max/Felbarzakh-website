@@ -15,7 +15,7 @@ export async function onRequestPost(context) {
   if (user.email_verified) return json({ ok: true, already: true }, 200);
   if (!mailConfigured(env)) {
     return json(
-      { error: 'إرسال الإيميلات مش متظبط لسه. كلّم إدارة المجلس وهيأكدوا بريدك بنفسهم.', no_mail: true },
+      { error: 'مقدرناش نبعت الكود دلوقتي. جرّب تاني بعد شوية.', no_mail: true },
       400
     );
   }
@@ -33,7 +33,7 @@ export async function onRequestPost(context) {
     const sent = await sendMail(env, { to: user.email, ...message });
     if (!sent.sent) {
       return json(
-        { error: 'مقدرناش نبعت الكود دلوقتي. جرّب تاني بعد شوية أو كلّم إدارة المجلس.', send_failed: true },
+        { error: 'مقدرناش نبعت الكود دلوقتي. جرّب تاني بعد شوية.', send_failed: true },
         502
       );
     }
