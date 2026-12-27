@@ -119,6 +119,11 @@
   .field textarea{resize:vertical; min-height:110px; line-height:1.7;}
   .form-error{color:#d98a8a; font-size:.85rem; margin-bottom:14px; display:none;}
   .form-error.show{display:block;}
+  .auth-help{margin-top:14px; text-align:center; font-size:.85rem;}
+  .auth-help a{color:var(--gold-bright); text-decoration:none; border-bottom:1px solid rgba(201,168,118,.35); padding-bottom:2px;}
+  .auth-help a:hover{color:var(--gold);}
+  .auth-help-note{margin-top:12px; font-size:.83rem; line-height:1.9; color:var(--mist2); background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.22); border-radius:10px; padding:12px 14px;}
+  .auth-help-note[hidden]{display:none;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
 
   footer{text-align:center; padding:36px 6vw; color:var(--mist2); font-size:.78rem; border-top:1px solid rgba(201,168,118,.15); position:relative; z-index:2;}
@@ -209,6 +214,10 @@
         <div class="cf-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">دخول</button>
       </form>
+      <p class="auth-help">
+        <a href="#" id="forgot-link">نسيت كلمة المرور؟</a>
+      </p>
+      <p class="auth-help-note" id="forgot-note" hidden></p>
     </div>
 
     <div class="auth-panel" id="panel-register">
@@ -443,6 +452,27 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
     if (window.turnstile) window.turnstile.reset(turnstileEl);
+  }
+});
+
+/* "forgot password": no email is wired yet, so the answer tells the member to
+   ask the admin, who can hand them a one-time link from the panel. */
+document.getElementById('forgot-link').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const note = document.getElementById('forgot-note');
+  const email = document.getElementById('login-email').value.trim();
+  note.hidden = false;
+  note.textContent = 'بنجهّز الرسالة...';
+  try{
+    const res = await fetch(`${API}/password/forgot`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await res.json();
+    note.textContent = data.message || 'كلّم إدارة المجلس وهتوصلك لينك إعادة تعيين.';
+  }catch(err){
+    note.textContent = 'كلّم إدارة المجلس وهتوصلك لينك إعادة تعيين صالح ٦٠ دقيقة.';
   }
 });
 

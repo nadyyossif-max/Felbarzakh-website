@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>إعادة تعيين كلمة المرور | في البرزخ</title>
+<meta name="description" content="إعادة تعيين كلمة المرور في مجلس البرزخ.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/images/logo.jpg">
+<link rel="preload" href="/fonts/amiri-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/cairo-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  :root{
+    --black:#050505; --panel:#0e0e0e; --gold:#c9a876; --gold-bright:#e0c496; --gold-dim:#8a734f;
+    --mist2:#b8b3a8; --text:#ece7dc; --danger:#e08a8a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Cairo',sans-serif; min-height:100vh; color:var(--text);
+    background:radial-gradient(ellipse 1100px 640px at 50% -10%, var(--panel) 0%, var(--black) 68%) var(--black);
+    display:flex; flex-direction:column;}
+  h1{font-family:'Amiri',serif; font-weight:700; font-size:2rem; line-height:1.5;}
+
+  nav{display:flex; justify-content:space-between; align-items:center; padding:16px 6vw;
+    border-bottom:1px solid rgba(201,168,118,.15); background:rgba(5,5,5,.92);}
+  nav .brand img{height:34px; width:auto; display:block;}
+  nav a.back{color:var(--gold-bright); text-decoration:none; font-size:.85rem;}
+  nav a.back:hover{color:var(--gold);}
+
+  main{flex:1; display:flex; align-items:center; justify-content:center; padding:48px 6vw 72px;}
+  .card{width:100%; max-width:520px; background:rgba(14,14,14,.9); border:1px solid rgba(201,168,118,.22);
+    border-radius:18px; padding:34px 30px 30px; box-shadow:0 30px 80px rgba(0,0,0,.6);}
+  .eyebrow{display:inline-block; font-size:.72rem; letter-spacing:.18em; color:var(--gold-dim);
+    border:1px solid rgba(201,168,118,.3); border-radius:999px; padding:4px 12px; margin-bottom:16px;}
+  p.lede{color:var(--mist2); font-size:.92rem; line-height:1.9; margin-top:10px;}
+  p.lede strong{color:var(--gold-bright); font-weight:600;}
+
+  form{margin-top:24px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:.82rem; color:var(--mist2); margin-bottom:7px;}
+  .field input{width:100%; padding:13px 15px; background:#080808; border:1px solid rgba(201,168,118,.25);
+    border-radius:10px; color:var(--text); font-family:'Cairo',sans-serif; font-size:.95rem; direction:ltr; text-align:right;}
+  .field input:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,168,118,.12);}
+  button{width:100%; justify-content:center; padding:13px 20px; border:none; border-radius:10px; cursor:pointer;
+    background:var(--gold); color:#111; font-family:'Cairo',sans-serif; font-weight:700; font-size:.95rem;
+    transition:background .2s ease, opacity .2s ease;}
+  button:hover{background:var(--gold-bright);}
+  button[disabled]{opacity:.55; cursor:default;}
+  .msg{margin-top:16px; font-size:.88rem; line-height:1.8; min-height:1px;}
+  .msg.error{color:var(--danger);}
+  .msg.ok{color:var(--gold-bright);}
+  .foot{margin-top:22px; font-size:.82rem; color:var(--mist2); line-height:1.9;}
+  .foot a{color:var(--gold-bright); text-decoration:none;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
+</nav>
+
+<main>
+  <div class="card">
+    <span class="eyebrow">مجلس البرزخ</span>
+    <h1 id="page-title">إعادة تعيين كلمة المرور</h1>
+    <p class="lede" id="page-lede">بنجهّز اللينك...</p>
+
+    <form id="reset-form" class="hidden">
+      <div class="field">
+        <label for="new-password">كلمة المرور الجديدة</label>
+        <input type="password" id="new-password" required minlength="8" maxlength="128" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label for="confirm-password">تأكيد كلمة المرور</label>
+        <input type="password" id="confirm-password" required minlength="8" maxlength="128" autocomplete="new-password">
+      </div>
+      <button type="submit" id="submit-btn">حفظ كلمة المرور</button>
+      <p class="msg" id="form-msg"></p>
+    </form>
+
+    <p class="foot" id="page-foot"></p>
+  </div>
+</main>
+
+<script>
+(function(){
+  const API = '/api/community';
+  const token = new URLSearchParams(location.search).get('token') || '';
+  const titleEl = document.getElementById('page-title');
+  const ledeEl = document.getElementById('page-lede');
+  const footEl = document.getElementById('page-foot');
+  const form = document.getElementById('reset-form');
+  const msg = document.getElementById('form-msg');
+  const btn = document.getElementById('submit-btn');
+
+  function deadLink(){
+    titleEl.textContent = 'اللينك مش صالح';
+    ledeEl.innerHTML = 'اللينك ده <strong>انتهت صلاحيته</strong> أو اتستخدم قبل كده. ' +
+      'اطلب لينك جديد من إدارة المجلس، وهيوصلّك واحد صالح ٦٠ دقيقة.';
+    form.classList.add('hidden');
+    footEl.innerHTML = '<a href="/majlis">→ رجوع لمجلس البرزخ</a>';
+  }
+
+  if(!token){ deadLink(); return; }
+
+  fetch(API + '/password/reset?token=' + encodeURIComponent(token), { credentials: 'include' })
+    .then(r => r.json())
+    .then(data => {
+      if(!data || !data.valid){ deadLink(); return; }
+      titleEl.textContent = 'كلمة مرور جديدة';
+      ledeEl.innerHTML = 'أهلًا <strong>' + (data.username || '') + '</strong>. حط كلمة المرور الجديدة، ' +
+        'ولما تحفظها كل الأجهزة اللي داخلة بحسابك هتخرج وهتحتاج تسجل دخول من جديد.';
+      form.classList.remove('hidden');
+      document.getElementById('new-password').focus();
+    })
+    .catch(() => deadLink());
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p1 = document.getElementById('new-password').value;
+    const p2 = document.getElementById('confirm-password').value;
+    msg.className = 'msg';
+    msg.textContent = '';
+
+    if(p1.length < 8){
+      msg.classList.add('error');
+      msg.textContent = 'كلمة المرور لازم تكون 8 حروف على الأقل.';
+      return;
+    }
+    if(p1 !== p2){
+      msg.classList.add('error');
+      msg.textContent = 'كلمتين المرور مش زي بعض.';
+      return;
+    }
+
+    btn.disabled = true;
+    btn.textContent = 'بنحفظ...';
+    try{
+      const res = await fetch(API + '/password/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token, password: p1 }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        msg.classList.add('error');
+        msg.textContent = data.error || 'حصلت مشكلة، جرّب تاني.';
+        btn.disabled = false;
+        btn.textContent = 'حفظ كلمة المرور';
+        return;
+      }
+      titleEl.textContent = 'تم';
+      ledeEl.innerHTML = 'كلمة المرور اتغيّرت، وكل الأجهزة اللي كانت داخلة خرجت. سجّل دخول بكلمة المرور الجديدة.';
+      form.classList.add('hidden');
+      footEl.innerHTML = '<a href="/majlis">→ تسجيل الدخول من مجلس البرزخ</a>';
+    }catch(err){
+      msg.classList.add('error');
+      msg.textContent = 'مش قادرين نوصل للسيرفر، جرّب تاني.';
+      btn.disabled = false;
+      btn.textContent = 'حفظ كلمة المرور';
+    }
+  });
+})();
+</script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b7e315442f8e42949cb13397159288f9"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
