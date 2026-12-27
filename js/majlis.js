@@ -11,13 +11,16 @@ const HEART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const COMMENT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v11H8l-4 4V5z"/></svg>';
 
 // A version marker on uploaded pictures: a browser that once kept an old answer
-// for that path asks for it again instead of showing a blank box.
-const UPLOAD_VERSION = '2';
+// for that path asks for it again instead of showing a blank box. The extra
+// stamp is set when a fresh picture finally appears, so the page picks it up
+// without a reload.
+let UPLOAD_VERSION = '2';
+let UPLOAD_BUST = '';
 function uploadSrc(url){
   if(!url) return '';
   const s = String(url);
   if(s.indexOf('/images/community-uploads/') === -1) return s;
-  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+  return s + (s.indexOf('?') === -1 ? '?v=' : '&v=') + UPLOAD_VERSION + (UPLOAD_BUST ? '&t=' + UPLOAD_BUST : '');
 }
 
 // The picture is committed to the repository, but Pages needs a moment to
@@ -33,8 +36,14 @@ function watchUploaded(url, done){
       const type = (res.headers.get('content-type') || '').toLowerCase();
       live = res.ok && type.indexOf('image/') === 0;
     }catch(e){}
-    if(live){ if(done) done(); return; }
-    if(tries < 10) setTimeout(tick, 2000);
+    if(live){
+      // The picture is on the site now: stamp it so this render fetches it
+      // instead of whatever the browser had for that path a moment ago.
+      UPLOAD_BUST = String(Date.now());
+      if(done) done();
+      return;
+    }
+    if(tries < 40) setTimeout(tick, 2000);
   };
   setTimeout(tick, 1500);
 }

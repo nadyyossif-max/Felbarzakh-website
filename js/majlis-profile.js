@@ -8,13 +8,16 @@ let profileUser = null;
 let profilePosts = [];
 
 // A version marker on uploaded pictures: a browser that once kept an old answer
-// for that path asks for it again instead of showing a blank box.
-const UPLOAD_VERSION = '2';
+// for that path asks for it again instead of showing a blank box. The extra
+// stamp is set when a fresh picture finally appears, so the page picks it up
+// without a reload.
+let UPLOAD_VERSION = '2';
+let UPLOAD_BUST = '';
 function uploadSrc(url){
   if(!url) return '';
   const s = String(url);
   if(s.indexOf('/images/community-uploads/') === -1) return s;
-  return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
+  return s + (s.indexOf('?') === -1 ? '?v=' : '&v=') + UPLOAD_VERSION + (UPLOAD_BUST ? '&t=' + UPLOAD_BUST : '');
 }
 
 // A request that never answers must not leave the editor waiting forever: every
@@ -43,8 +46,14 @@ function watchUploaded(url, done){
       const type = (res.headers.get('content-type') || '').toLowerCase();
       live = res.ok && type.indexOf('image/') === 0;
     }catch(e){}
-    if(live){ if(done) done(); return; }
-    if(tries < 10) setTimeout(tick, 2000);
+    if(live){
+      // The picture is on the site now: stamp it so this render fetches it
+      // instead of whatever the browser had for that path a moment ago.
+      UPLOAD_BUST = String(Date.now());
+      if(done) done();
+      return;
+    }
+    if(tries < 40) setTimeout(tick, 2000);
   };
   setTimeout(tick, 1500);
 }
@@ -148,13 +157,31 @@ function renderPage(){
   }
 }
 
+// Opening the editor always starts from a clean state. Without this, an attempt
+// that ended badly leaves the save button disabled, and the next press does
+// nothing at all: no message, no upload line, nothing to go on. A phone that
+// restores this page from its back/forward cache keeps that dead button too,
+// which is why the reset also runs on pageshow below.
+function resetEditState(){
+  const submitBtn = document.querySelector('#edit-form button[type="submit"]');
+  if(submitBtn) submitBtn.disabled = false;
+  const statusEl = document.getElementById('edit-avatar-status');
+  if(statusEl) statusEl.textContent = '';
+  const errEl = document.getElementById('edit-error');
+  if(errEl){ errEl.textContent = ''; errEl.classList.remove('show'); }
+  const fileInput = document.getElementById('edit-avatar-file');
+  if(fileInput) fileInput.value = '';
+}
+
 function openEditModal(){
-  document.getElementById('edit-error').classList.remove('show');
+  resetEditState();
   document.getElementById('edit-avatar').value = profileUser.avatar_url || '';
   document.getElementById('edit-username').value = profileUser.username || '';
   document.getElementById('edit-bio').value = profileUser.bio || '';
   document.getElementById('edit-modal').classList.add('open');
 }
+
+window.addEventListener('pageshow', function(e){ if(e.persisted) resetEditState(); });
 function closeEditModal(){
   document.getElementById('edit-modal').classList.remove('open');
 }
