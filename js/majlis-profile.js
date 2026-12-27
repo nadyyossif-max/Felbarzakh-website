@@ -17,6 +17,19 @@ function uploadSrc(url){
   return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
 }
 
+// A request that never answers must not leave the editor waiting forever: every
+// call below gets a ceiling, and the ceiling ends with a message the member can
+// act on.
+async function fetchWithTimeout(url, options, ms){
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try{
+    return await fetch(url, Object.assign({}, options, { signal: controller.signal }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // The picture is committed to the repository, but Pages needs a moment to
 // publish it. Ask again in the background and re-render once it is really an
 // image, so nothing on the page waits on it.
@@ -167,7 +180,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
       statusEl.textContent = 'جاري رفع الصورة...';
       const fd = new FormData();
       fd.append('image', fileInput.files[0]);
-      const upRes = await fetch(`${API}/upload-image`, { method: 'POST', credentials: 'include', body: fd });
+      const upRes = await fetchWithTimeout(`${API}/upload-image`, { method: 'POST', credentials: 'include', body: fd }, 120000);
       let upData = {};
       try { upData = await upRes.json(); } catch(e){ upData = {}; }
       if (!upRes.ok || !upData.url) {
@@ -179,11 +192,11 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
       statusEl.textContent = 'الصورة اتحملت.';
     }
 
-    const res = await fetch(`${API}/profile`, {
+    const res = await fetchWithTimeout(`${API}/profile`, {
       method: 'PATCH', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ avatar_url, bio: bio || null, username: newUsername })
-    });
+    }, 30000);
     let data = {};
     try { data = await res.json(); } catch(e){ data = {}; }
     submitBtn.disabled = false;
@@ -203,7 +216,10 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
   } catch(e){
     submitBtn.disabled = false;
     statusEl.textContent = '';
-    errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
+    errEl.textContent = (e && e.name === 'AbortError')
+      ? 'السيرفر خد وقت أطول من المعتاد. جرّب تحفظ تاني بعد لحظة.'
+      : 'حصل خطأ في الاتصال، حاول تاني.';
+    errEl.classList.add('show');
   }
 });
 
