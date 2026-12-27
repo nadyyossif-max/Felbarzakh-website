@@ -1,6 +1,6 @@
 // functions/api/community/login.js
 // POST { email, password } -> verifies credentials, creates a session, sets cookie.
-import { verifyPassword, randomToken, sessionCookie } from './_lib/crypto.js';
+import { verifyPassword, randomToken, sessionCookie, needsRehash, upgradePasswordHash } from './_lib/crypto.js';
 import { verifyTurnstile } from './_lib/turnstile.js';
 import { tooMany, note, clearBucket } from './_lib/limits.js';
 
@@ -72,6 +72,17 @@ export async function onRequestPost(context) {
 
   // A good password clears the count for this address from this place.
   await clearBucket(db, pairBucket);
+
+  // A hash written at the old cost is rewritten at today's cost, here, while the
+  // password is in hand. Failing to do it must not fail the login.
+  if (needsRehash(user.password_hash)) {
+    try {
+      const upgraded = await upgradePasswordHash(password, user.password_salt);
+      await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(upgraded, user.id).run();
+    } catch (e) {
+      console.error('password rehash failed', e && e.message);
+    }
+  }
 
   const token = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString();

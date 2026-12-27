@@ -166,6 +166,7 @@ function renderPage(){
       <a class="btn btn-ghost" href="/majlis-space?u=${encodeURIComponent(profileUser.username)}">المساحة الشخصية ↗</a>
       <a class="btn btn-ghost" href="/majlis-notebook?u=${encodeURIComponent(profileUser.username)}">دفتر البرزخ ↗</a>
       ${!isOwn && currentUser ? `<a class="btn btn-ghost" href="/majlis-chat?u=${encodeURIComponent(profileUser.username)}">ابعت رسالة</a>` : ''}
+      ${isOwn ? `<button class="btn btn-ghost" id="sign-out-others">تسجيل الخروج من كل الأجهزة التانية</button>` : ''}
     </div>
     <p class="profile-bio${profileUser.bio ? '' : ' empty'}">${profileUser.bio ? escapeHTML(profileUser.bio) : 'من غير نبذة لسه.'}</p>
 
@@ -177,6 +178,8 @@ function renderPage(){
 
   if(isOwn){
     document.getElementById('edit-btn').addEventListener('click', openEditModal);
+    const signOutOthers = document.getElementById('sign-out-others');
+    if(signOutOthers) signOutOthers.addEventListener('click', endOtherSessions);
   }
   const avatarBtn = document.getElementById('profile-avatar-btn');
   if(avatarBtn) avatarBtn.addEventListener('click', openAvatarViewer);
@@ -274,6 +277,27 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
     errEl.classList.add('show');
   }
 });
+
+// Ends every other session of this member. The device in hand keeps working:
+// the server deletes all of his sessions except the one that asks.
+async function endOtherSessions(e){
+  const btn = e.currentTarget;
+  const original = btn.textContent;
+  if(!confirm('هتخرج من كل الأجهزة التانية، وهتفضل داخل على الجهاز ده. نكمل؟')) return;
+  btn.disabled = true;
+  btn.textContent = 'بنخرج...';
+  try{
+    const res = await fetchWithTimeout(`${API}/sessions/sign-out-others`, { method: 'POST', credentials: 'include' }, 15000);
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || 'حصل خطأ');
+    btn.textContent = data.ended ? `تم — خرجت من ${data.ended} جهاز.` : 'مفيش أجهزة تانية مسجلة دخول.';
+    setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 5000);
+  }catch(err){
+    btn.textContent = original;
+    btn.disabled = false;
+    alert('تعذر تنفيذ الطلب، حاول تاني.');
+  }
+}
 
 async function init(){
   if(window.startPresence) window.startPresence();
