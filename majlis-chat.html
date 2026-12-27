@@ -129,6 +129,7 @@
     .bubble{max-width:85%;}
   }
 </style>
+<script src="/presence.js" defer></script>
 </head>
 <body>
 
@@ -638,6 +639,7 @@ async function init(){
   }
 
   renderShell();
+  if(window.startPresence) window.startPresence();
   loadAlertSetting();
   await loadThreads();
 

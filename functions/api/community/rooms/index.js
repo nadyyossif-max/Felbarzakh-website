@@ -4,6 +4,7 @@
 // POST { name, description } -> opens a room.
 import { getSessionUser, unverifiedResponse } from '../_lib/crypto.js';
 import { json } from '../_lib/chat.js';
+import { ensurePresence, ONLINE_WINDOW_SECONDS } from '../_lib/presence.js';
 import {
   ensureRoomsSchema, cleanName, cleanDescription, nameTaken,
   overRoomCreationLimit, shapeRoom, LIST_LIMIT,
@@ -17,6 +18,7 @@ export async function onRequestGet(context) {
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
 
   await ensureRoomsSchema(db);
+  await ensurePresence(db);
 
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 60);
@@ -34,7 +36,13 @@ export async function onRequestGet(context) {
             u.username AS creator_username,
             (SELECT COUNT(*) FROM room_messages m WHERE m.room_id = r.id) AS message_count,
             (SELECT COUNT(DISTINCT m.user_id) FROM room_messages m WHERE m.room_id = r.id) AS poster_count,
-            (SELECT MAX(m.created_at) FROM room_messages m WHERE m.room_id = r.id) AS last_message_at
+            (SELECT MAX(m.created_at) FROM room_messages m WHERE m.room_id = r.id) AS last_message_at,
+            EXISTS(SELECT 1 FROM dm_presence p
+                   WHERE p.user_id = r.created_by
+                     AND p.last_active >= datetime('now', '-${ONLINE_WINDOW_SECONDS} seconds')) AS creator_online,
+            (SELECT COUNT(*) FROM dm_presence p JOIN users pu ON pu.id = p.user_id
+             WHERE p.room_id = r.id AND pu.is_banned = 0
+               AND p.last_active >= datetime('now', '-${ONLINE_WINDOW_SECONDS} seconds')) AS online_now
      FROM rooms r JOIN users u ON u.id = r.created_by
      WHERE ${where}
      ORDER BY COALESCE((SELECT MAX(m.created_at) FROM room_messages m WHERE m.room_id = r.id), r.created_at) DESC,
@@ -44,6 +52,8 @@ export async function onRequestGet(context) {
 
   const rooms = (results || []).map((r) => ({
     ...shapeRoom(r, user),
+    creator_online: !!r.creator_online,
+    online_now: r.online_now || 0,
     message_count: r.message_count || 0,
     poster_count: r.poster_count || 0,
     last_activity: r.last_message_at || r.created_at,

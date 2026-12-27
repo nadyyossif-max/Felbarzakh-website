@@ -12,6 +12,7 @@
 //                                 room gives no power over the people in it.
 import { getSessionUser, unverifiedResponse } from '../_lib/crypto.js';
 import { json } from '../_lib/chat.js';
+import { ensurePresence, roomOnlineCount } from '../_lib/presence.js';
 import {
   ensureRoomsSchema, findRoom, shapeRoom, shapeMessage, cleanMessage, cleanName,
   cleanDescription, nameTaken, overMessageRateLimit, MESSAGE_SELECT, PAGE_SIZE,
@@ -25,6 +26,7 @@ export async function onRequestGet(context) {
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
 
   await ensureRoomsSchema(db);
+  await ensurePresence(db);
 
   const room = await findRoom(db, params.id);
   if (!room) return json({ error: 'الغرفة مش موجودة.' }, 404);
@@ -56,7 +58,7 @@ export async function onRequestGet(context) {
   }
 
   return json({
-    room: shapeRoom(room, user),
+    room: { ...shapeRoom(room, user), online_now: await roomOnlineCount(db, room.id) },
     messages: rows.map((r) => shapeMessage(r, user)),
     has_more,
   });

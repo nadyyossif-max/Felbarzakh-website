@@ -55,6 +55,9 @@
   .room-list{display:flex; flex-direction:column; gap:1px; background:rgba(201,168,118,.16); border:1px solid rgba(201,168,118,.18); border-radius:4px; overflow:hidden;}
   .room-card{display:block; background:var(--black); padding:18px 20px; text-decoration:none; color:inherit; transition:background .25s;}
   .room-card:hover{background:var(--panel);}
+  .dot-online{display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ad07a; box-shadow:0 0 0 2px rgba(74,208,122,.18); margin-inline-end:6px; vertical-align:middle;}
+  .online-chip{display:inline-flex; align-items:center; gap:6px; font-size:.72rem; color:#9fe0b6; border:1px solid rgba(74,208,122,.3); border-radius:11px; padding:1px 9px; vertical-align:middle;}
+  .online-chip::before{content:""; width:6px; height:6px; border-radius:50%; background:#4ad07a;}
   .room-card h3{font-size:1.08rem; color:var(--gold-bright); margin-bottom:6px; line-height:1.5;}
   .closed-chip{display:inline-flex; align-items:center; padding:1px 9px; border:1px solid rgba(201,168,118,.3); border-radius:11px; font-size:.64rem; color:var(--mist2); margin-inline-start:8px; vertical-align:middle; font-family:'Cairo'; font-weight:400;}
   .room-card .room-desc{color:var(--mist2); font-size:.86rem; line-height:1.8; margin-bottom:10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
@@ -88,11 +91,15 @@
     main{padding:118px 5vw 60px;}
     .page-head h1{font-size:1.6rem;}
     .room-card{padding:15px 16px;}
-    .room-card h3{font-size:1rem;}
+    .dot-online{display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ad07a; box-shadow:0 0 0 2px rgba(74,208,122,.18); margin-inline-end:6px; vertical-align:middle;}
+  .online-chip{display:inline-flex; align-items:center; gap:6px; font-size:.72rem; color:#9fe0b6; border:1px solid rgba(74,208,122,.3); border-radius:11px; padding:1px 9px; vertical-align:middle;}
+  .online-chip::before{content:""; width:6px; height:6px; border-radius:50%; background:#4ad07a;}
+  .room-card h3{font-size:1rem;}
     .rooms-tools .btn{width:100%; justify-content:center;}
     .modal-box{padding:26px 20px;}
   }
 </style>
+<script src="/presence.js" defer></script>
 </head>
 <body>
 
@@ -187,14 +194,17 @@ async function api(path, options){
 
 function roomCardHTML(r){
   const bits = [];
-  bits.push(`فتحها ${escapeHTML(r.creator_username)}`);
+  bits.push(`فتحها ${escapeHTML(r.creator_username)}${r.creator_online ? ' <span class="dot-online" title="أونلاين دلوقتي"></span>' : ''}`);
   bits.push(arabicCount(r.poster_count, { zero: 'لسه محدش كتب', one: 'عضو واحد كتب فيها', two: 'عضوين كتبوا فيها', few: 'أعضاء كتبوا فيها', many: 'عضو كتبوا فيها' }));
   bits.push(arabicCount(r.message_count, { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسائل', many: 'رسالة' }));
   bits.push(r.last_message_at ? `آخر كلام ${timeAgo(r.last_message_at)}` : `اتفتحت ${timeAgo(r.created_at)}`);
+  if(r.online_now > 0){
+    bits.push(`<span class="online-chip">${arabicCount(r.online_now, { zero: '', one: 'عضو في الغرفة دلوقتي', two: 'عضوين في الغرفة دلوقتي', few: 'أعضاء في الغرفة دلوقتي', many: 'عضو في الغرفة دلوقتي' })}</span>`);
+  }
   return `<a class="room-card" href="/majlis-room?id=${r.id}">
     <h3>${escapeHTML(r.name)}${r.closed ? '<span class="closed-chip">مقفولة</span>' : ''}</h3>
     ${r.description ? `<div class="room-desc">${escapeHTML(r.description)}</div>` : ''}
-    <div class="room-meta">${bits.map(b => `<span>${b}</span>`).join('<span class="sep">·</span>')}</div>
+    <div class="room-meta">${bits.map(b => (/<span class="online-chip"/.test(b) ? b : `<span>${b}</span>`)).join('<span class="sep">·</span>')}</div>
   </a>`;
 }
 
@@ -317,6 +327,7 @@ async function init(){
   document.querySelector('#create-modal .modal-overlay').addEventListener('click', closeCreate);
   document.getElementById('create-form').addEventListener('submit', submitCreate);
   await loadRooms();
+  if(window.startPresence) window.startPresence();
 }
 
 init();

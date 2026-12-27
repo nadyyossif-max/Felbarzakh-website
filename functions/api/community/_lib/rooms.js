@@ -155,13 +155,17 @@ export function shapeMessage(row, me) {
     avatar_url: row.avatar_url,
     body: row.body,
     created_at: row.created_at,
+    online: !!row.online,
     mine,
     can_delete: mine || !!me.is_admin,
   };
 }
 
 export const MESSAGE_SELECT = `
-  SELECT m.id, m.room_id, m.user_id, m.body, m.created_at, u.username, u.avatar_url
+  SELECT m.id, m.room_id, m.user_id, m.body, m.created_at, u.username, u.avatar_url,
+         EXISTS(SELECT 1 FROM dm_presence p
+                WHERE p.user_id = u.id
+                  AND p.last_active >= datetime('now', '-300 seconds')) AS online
   FROM room_messages m JOIN users u ON u.id = m.user_id
   WHERE u.is_banned = 0
 `;

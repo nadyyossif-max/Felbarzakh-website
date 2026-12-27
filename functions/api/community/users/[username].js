@@ -7,19 +7,26 @@
 // survive the trip, which means the endpoint has to decode it again: without
 // that, "يوسف" arrived as "%D9%8A%D9%88%D8%B3%D9%81" and matched nobody, and
 // every member whose name is not plain ASCII looked like a missing profile.
+import { ensurePresence, onlineFlagSQL } from './_lib/presence.js';
+
 export async function onRequestGet(context) {
   const { params, env } = context;
   const db = env.DB;
+  await ensurePresence(db);
   const username = decodeSegment(params.username);
   if (!username) return json({ error: 'اسم مستخدم غير صالح.' }, 400);
 
   let user = await db.prepare(
-    'SELECT id, username, avatar_url, bio, created_at, reputation, is_admin FROM users WHERE username = ? AND is_banned = 0'
+    `SELECT id, username, avatar_url, bio, created_at, reputation, is_admin,
+            ${onlineFlagSQL('users.id')} AS online
+     FROM users WHERE username = ? AND is_banned = 0`
   ).bind(username).first();
   // A link that was typed or pasted by hand can differ only in case.
   if (!user) {
     user = await db.prepare(
-      'SELECT id, username, avatar_url, bio, created_at, reputation, is_admin FROM users WHERE username = ? COLLATE NOCASE AND is_banned = 0'
+      `SELECT id, username, avatar_url, bio, created_at, reputation, is_admin,
+              ${onlineFlagSQL('users.id')} AS online
+       FROM users WHERE username = ? COLLATE NOCASE AND is_banned = 0`
     ).bind(username).first();
   }
   if (!user) return json({ error: 'المستخدم غير موجود.' }, 404);
@@ -58,7 +65,7 @@ export async function onRequestGet(context) {
     reactions_received: reactionsReceivedRow.c,
   };
 
-  return json({ user, stats, posts, badges });
+  return json({ user: user ? { ...user, online: !!user.online } : user, stats, posts, badges });
 }
 
 // A path segment as Pages delivers it: still encoded. Decoding a name that

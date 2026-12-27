@@ -60,6 +60,9 @@
   .member-row:last-child{border-bottom:none;}
   .member-row:hover{background:rgba(201,168,118,.05);}
   .member-body{min-width:0; flex:1;}
+  .dot-online{display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ad07a; box-shadow:0 0 0 2px rgba(74,208,122,.18); margin-inline-end:6px; vertical-align:middle;}
+  .online-chip{display:inline-flex; align-items:center; gap:6px; font-size:.72rem; color:#9fe0b6; border:1px solid rgba(74,208,122,.3); border-radius:11px; padding:1px 9px; vertical-align:middle;}
+  .online-chip::before{content:""; width:6px; height:6px; border-radius:50%; background:#4ad07a;}
   .member-name{display:inline-block; color:var(--gold-bright); text-decoration:none; font-size:.95rem; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .member-name:hover{color:var(--gold);}
   .member-meta{color:var(--mist2); font-size:.76rem; line-height:1.9; margin-top:2px;}
@@ -82,6 +85,7 @@
     .member-meta{font-size:.73rem;}
   }
 </style>
+<script src="/presence.js" defer></script>
 </head>
 <body>
 
@@ -111,6 +115,7 @@ let me = null;
 let members = [];
 let nextCursor = null;
 let total = 0;
+let onlineCount = 0;
 let query = '';
 let searchTimer = null;
 let loading = false;
@@ -126,6 +131,15 @@ function joinedDate(iso){
   const d = new Date(String(iso).endsWith('Z') ? iso : iso + 'Z');
   if(isNaN(d.getTime())) return '';
   return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function arabicCount(n, forms){
+  const c = Number(n) || 0;
+  if(c === 0) return forms.zero;
+  if(c === 1) return forms.one;
+  if(c === 2) return forms.two;
+  if(c <= 10) return `${c} ${forms.few}`;
+  return `${c} ${forms.many}`;
 }
 
 function postsLabel(n){
@@ -158,7 +172,7 @@ function rowHTML(m){
   return `<div class="member-row">
     ${avatarHTML(m)}
     <div class="member-body">
-      <a class="member-name" href="/majlis-profile?u=${encodeURIComponent(m.username)}">${escapeHTML(m.username)}</a>
+      <a class="member-name" href="/majlis-profile?u=${encodeURIComponent(m.username)}">${m.online ? '<span class="dot-online" title="أونلاين دلوقتي"></span>' : ''}${escapeHTML(m.username)}</a>
       <div class="member-meta">${bits.map(escapeHTML).join('<span class="sep">·</span>')}</div>
     </div>
     ${isMe
@@ -180,9 +194,12 @@ function renderList(){
   }
 
   box.innerHTML = members.map(rowHTML).join('');
-  countEl.textContent = query
-    ? `${members.length} نتيجة`
-    : `${total} عضو في المجلس`;
+  const shownCount = query
+    ? arabicCount(members.length, { zero: 'مفيش نتائج', one: 'نتيجة واحدة', two: 'نتيجتين', few: 'نتائج', many: 'نتيجة' })
+    : arabicCount(total, { zero: 'مفيش أعضاء لسه', one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضو' });
+  countEl.innerHTML = escapeHTML(shownCount) + (onlineCount > 0
+    ? ' · <span class="online-chip">' + escapeHTML(arabicCount(onlineCount, { zero: '', one: 'عضو أونلاين دلوقتي', two: 'عضوين أونلاين دلوقتي', few: 'أعضاء أونلاين دلوقتي', many: 'عضو أونلاين دلوقتي' })) + '</span>'
+    : '');
   if(moreWrap) moreWrap.style.display = (!query && nextCursor) ? 'block' : 'none';
 }
 
@@ -199,6 +216,7 @@ async function loadFirstPage(){
   members = data.members || [];
   nextCursor = data.next_cursor || null;
   total = data.total || 0;
+  onlineCount = data.online_count || 0;
   renderList();
 }
 
@@ -279,6 +297,7 @@ async function init(){
 
   renderPage();
   await loadFirstPage();
+  if(window.startPresence) window.startPresence();
 }
 
 init();

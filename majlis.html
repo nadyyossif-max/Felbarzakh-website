@@ -156,6 +156,7 @@
   .mid-band.temple{background-image:url('/images/section-temple.jpg');}
   .mid-band.corridor{background-image:url('/images/section-corridor.jpg');}
 </style>
+<script src="/presence.js" defer></script>
 </head>
 <body>
 
@@ -372,6 +373,7 @@ function renderAuthArea(){
       </div>`;
     document.getElementById('logout-btn').addEventListener('click', logout);
     setupNotifications();
+    if(window.startPresence) window.startPresence();
   } else {
     el.innerHTML = `<button class="btn btn-ghost" id="login-open-btn">تسجيل الدخول / حساب جديد</button>`;
     document.getElementById('login-open-btn').addEventListener('click', () => openAuthModal('login'));
