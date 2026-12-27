@@ -171,11 +171,17 @@ async function fetchSession(){
 }
 
 async function loadProfile(){
-  const res = await fetch(`${API}/users/${encodeURIComponent(username)}`);
-  if(!res.ok){ profileUser = null; return; }
-  const data = await res.json();
-  profileUser = data.user;
-  profilePosts = data.posts || [];
+  // Anything unexpected here (a network drop, or a page served instead of JSON)
+  // should read as "no such profile", never as a page stuck on "بنجيب البروفايل".
+  try{
+    const res = await fetch(`${API}/users/${encodeURIComponent(username)}`);
+    if(!res.ok){ profileUser = null; return; }
+    const data = await res.json();
+    profileUser = data.user || null;
+    profilePosts = data.posts || [];
+  } catch(e){
+    profileUser = null;
+  }
 }
 
 function postCardHTML(p){
