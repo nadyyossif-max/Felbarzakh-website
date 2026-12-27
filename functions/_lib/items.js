@@ -191,8 +191,8 @@ function articleBody(item) {
     <div class="article-body">${renderMarkdown(item.description || '')}</div>
     <div class="article-foot">
       ${item.link ? `<a class="btn btn-primary" href="${escapeAttr(item.link)}" target="_blank" rel="noopener">المصدر الأصلي ↗</a>` : ''}
-      <a class="btn btn-ghost" href="/articles.html">كل المقالات ↗</a>
-      <a class="btn btn-ghost" href="/majlis.html">ناقش في مجلس البرزخ ↗</a>
+      <a class="btn btn-ghost" href="/articles">كل المقالات ↗</a>
+      <a class="btn btn-ghost" href="/majlis">ناقش في مجلس البرزخ ↗</a>
     </div>
   </main>`;
 }
@@ -218,8 +218,8 @@ function episodeBody(item) {
     </div>
     <div class="article-foot">
       ${item.link ? `<a class="btn btn-primary" href="${escapeAttr(item.link)}" target="_blank" rel="noopener">شاهد الحلقة ↗</a>` : ''}
-      <a class="btn btn-ghost" href="/episodes.html">كل الحلقات ↗</a>
-      <a class="btn btn-ghost" href="/majlis.html">ناقش في مجلس البرزخ ↗</a>
+      <a class="btn btn-ghost" href="/episodes">كل الحلقات ↗</a>
+      <a class="btn btn-ghost" href="/majlis">ناقش في مجلس البرزخ ↗</a>
     </div>
   </main>`;
 }
@@ -289,9 +289,73 @@ export function episodePage(tpl, item) {
   });
   const page = renderPage(tpl, { head, body: episodeBody(item) });
   return page.replace(
-    '<a href="/articles.html" class="back">→ كل المقالات</a>',
-    '<a href="/episodes.html" class="back">→ كل الحلقات</a>'
+    '<a href="/articles" class="back">→ كل المقالات</a>',
+    '<a href="/episodes" class="back">→ كل الحلقات</a>'
   );
+}
+
+/* ------------------------------------------------------------ listings
+ * /episodes and /articles are static pages whose card grid is filled from the
+ * content JSON in the browser. A crawler that does not run that script sees an
+ * empty page and no path to any /episodes/<slug> or /articles/<slug>, which is
+ * why Google never found the item pages. These helpers fill the same grid in
+ * the HTML that is served, so the links are there before any script runs.
+ *
+ * The card markup mirrors the inline cardHTML() in episodes.html and
+ * articles.html, so the page's own script draws the same cards again and a
+ * visitor sees no difference. Keep the two in step. */
+
+function listContainer(id) {
+  return new RegExp(`(<div class="cards[^"]*" id="${id}">)[\\s\\S]*?</div>`);
+}
+
+export function episodeCard(item) {
+  return `  <a class="card" href="${escapeAttr('/episodes/' + item.slug)}">
+    <div class="thumb-wrap">
+      <img class="thumb" src="${escapeAttr(item.image || '/images/hero.jpg')}" alt="${escapeAttr(item.title || '')}" loading="lazy">
+    </div>
+    <div class="card-body">
+      <span class="tag">${escapeHTML(item.tag || '')}</span>
+      <h3>${escapeHTML(item.title || '')}</h3>
+      <p>${escapeHTML(item.description || '')}</p>
+    </div>
+  </a>`;
+}
+
+/* Same as stripMarkdown() in articles.html: the card shows a plain excerpt. */
+export function stripMarkdown(str) {
+  return String(str || '')
+    .replace(/^#{1,3}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/^>\s?/gm, '')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\n+/g, ' ')
+    .trim();
+}
+
+export function articleCard(item) {
+  return `  <a class="card" href="${escapeAttr('/articles/' + item.slug)}">
+    <div class="thumb-wrap">
+      <img class="thumb" src="${escapeAttr(item.image || '/images/hero.jpg')}" alt="${escapeAttr(item.title || '')}" loading="lazy">
+    </div>
+    <div class="card-body">
+      <span class="tag">${escapeHTML(item.tag || '')}</span>
+      <h3>${escapeHTML(item.title || '')}</h3>
+      <p>${escapeHTML(stripMarkdown(item.description).slice(0, 180))}…</p>
+    </div>
+  </a>`;
+}
+
+/* Serve a listing page with its cards already in the HTML. If anything is
+ * missing or changed shape, the untouched page is served exactly as before. */
+export async function listingResponse(env, url, { asset, containerId, cards }) {
+  const res = await env.ASSETS.fetch(new URL(asset, url));
+  if (!res.ok) return res;
+  const html = await res.text();
+  const re = listContainer(containerId);
+  if (!re.test(html)) return htmlResponse(html);
+  return htmlResponse(html.replace(re, (m, open) => `${open}\n${cards.join('\n')}\n  </div>`));
 }
 
 /* ------------------------------------------------------------ responses */
@@ -333,9 +397,9 @@ export function notFoundPage(tpl) {
   <main>
     <div class="article-body"><p>يمكن اللينك يكون قديم أو اتغيّر. ارجع من هنا:</p></div>
     <div class="article-foot">
-      <a class="btn btn-primary" href="/articles.html">كل المقالات ↗</a>
-      <a class="btn btn-ghost" href="/episodes.html">كل الحلقات ↗</a>
-      <a class="btn btn-ghost" href="/index.html">الرئيسية ↗</a>
+      <a class="btn btn-primary" href="/articles">كل المقالات ↗</a>
+      <a class="btn btn-ghost" href="/episodes">كل الحلقات ↗</a>
+      <a class="btn btn-ghost" href="/">الرئيسية ↗</a>
     </div>
   </main>`;
   return renderPage(tpl, { head, body });

@@ -131,7 +131,7 @@
 
 <nav>
   <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
-  <a href="/files.html" class="back">→ ملفات البرزخ</a>
+  <a href="/files" class="back">→ ملفات البرزخ</a>
 </nav>
 
 <div id="dossier-root">
@@ -307,7 +307,7 @@ const slug = new URLSearchParams(window.location.search).get('slug');
 fetch('/content/files.json').then(r => r.json()).then(data => {
   const file = (data.files || []).find(f => f.slug === slug);
   if(!file){
-    document.getElementById('dossier-root').innerHTML = `<p style="padding:150px 8vw; text-align:center; color:var(--mist2);">الملف غير موجود. <a href="/files.html" style="color:var(--gold-bright);">ارجع لملفات البرزخ ↗</a></p>`;
+    document.getElementById('dossier-root').innerHTML = `<p style="padding:150px 8vw; text-align:center; color:var(--mist2);">الملف غير موجود. <a href="/files" style="color:var(--gold-bright);">ارجع لملفات البرزخ ↗</a></p>`;
     return;
   }
   render(file);

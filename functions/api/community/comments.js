@@ -75,7 +75,7 @@ export async function onRequestPost(context) {
     'INSERT INTO comments (post_id, user_id, parent_comment_id, body) VALUES (?, ?, ?, ?)'
   ).bind(postId, user.id, parentId, content).run();
   const commentId = result.meta.last_row_id;
-  const link = `/majlis-post.html?id=${postId}`;
+  const link = `/majlis-post?id=${postId}`;
 
   await awardPoints(db, user.id, 2);
   await checkAndAwardBadges(db, user.id);

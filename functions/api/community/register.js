@@ -84,7 +84,7 @@ async function alertAdmins(env, db, username) {
         try {
           await db.prepare(
             'INSERT INTO notifications (user_id, type, message, link) VALUES (?, ?, ?, ?)'
-          ).bind(a.id, type, message, '/majlis-admin.html').run();
+          ).bind(a.id, type, message, '/majlis-admin').run();
           break;
         } catch (e) { /* try the next type */ }
       }

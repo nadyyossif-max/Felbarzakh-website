@@ -86,7 +86,7 @@
 
 <nav>
   <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
-  <a href="/index.html" class="back">→ الرئيسية</a>
+  <a href="/" class="back">→ الرئيسية</a>
 </nav>
 
 <header class="page-hero">
@@ -134,7 +134,7 @@ function escapeHTML(str){
 }
 
 function fileCardHTML(f){
-  return `<a class="file-card" href="/file.html?slug=${encodeURIComponent(f.slug)}">
+  return `<a class="file-card" href="/file?slug=${encodeURIComponent(f.slug)}">
     <div class="thumb-wrap">
       <img class="thumb" src="${escapeHTML(f.cover_image)}" alt="${escapeHTML(f.title)}">
       <span class="file-number">${escapeHTML(f.number)}</span>

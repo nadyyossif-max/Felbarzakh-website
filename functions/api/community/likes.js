@@ -60,8 +60,8 @@ export async function onRequestPost(context) {
 
   if (isNewReaction && target.user_id !== user.id) {
     await awardPoints(db, target.user_id, 1);
-    const link = targetType === 'post' ? `/majlis-post.html?id=${targetId}`
-      : `/majlis-post.html?id=${target.post_id || ''}`;
+    const link = targetType === 'post' ? `/majlis-post?id=${targetId}`
+      : `/majlis-post?id=${target.post_id || ''}`;
     await notify(db, target.user_id, 'reaction', `${user.username} تفاعل مع ${targetType === 'post' ? 'نقاشك' : 'تعليقك'}`, link);
     await checkAndAwardBadges(db, target.user_id);
   }

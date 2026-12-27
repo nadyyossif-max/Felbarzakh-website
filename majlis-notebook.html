@@ -85,7 +85,7 @@
 
 <nav>
   <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
-  <a href="/majlis.html" class="back">→ مجلس البرزخ</a>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
 </nav>
 
 <main id="main-content">
@@ -128,8 +128,8 @@ function entryTitle(s){
 }
 
 function entryLink(s){
-  if (s.target_type === 'post') return `/majlis-post.html?id=${s.target_id}`;
-  if (s.target_type === 'comment') return `/majlis-post.html?id=${s.target_id}`;
+  if (s.target_type === 'post') return `/majlis-post?id=${s.target_id}`;
+  if (s.target_type === 'comment') return `/majlis-post?id=${s.target_id}`;
   return s.url || null;
 }
 
@@ -240,7 +240,7 @@ async function init(){
 
   if (!viewingUsername) {
     document.getElementById('main-content').innerHTML =
-      `<p class="empty-state">لازم تسجل دخول الأول عشان تشوف دفترك.<br><br><a class="btn btn-primary" href="/majlis.html">روح لمجلس البرزخ ↗</a></p>`;
+      `<p class="empty-state">لازم تسجل دخول الأول عشان تشوف دفترك.<br><br><a class="btn btn-primary" href="/majlis">روح لمجلس البرزخ ↗</a></p>`;
     return;
   }
 

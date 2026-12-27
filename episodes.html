@@ -80,8 +80,8 @@
 <nav>
   <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
   <div style="display:flex; align-items:center; gap:22px;">
-    <a href="/files.html" class="back">ملفات البرزخ</a> <a href="/majlis.html" class="back">مجلس البرزخ</a> <a href="/portfolio.html" class="back">بورتفوليو</a>
-    <a href="/index.html" class="back">→ الرئيسية</a>
+    <a href="/files" class="back">ملفات البرزخ</a> <a href="/majlis" class="back">مجلس البرزخ</a> <a href="/portfolio" class="back">بورتفوليو</a>
+    <a href="/" class="back">→ الرئيسية</a>
   </div>
 </nav>
 
@@ -125,7 +125,7 @@ let episodesData = [];
 let episodeSlugs = [];
 
 function cardHTML(item, index, slug){
-  const href = slug ? '/episodes/' + slug : '/episodes.html';
+  const href = slug ? '/episodes/' + slug : '/episodes';
   return `<a class="card" href="${href}" data-index="${index}">
     <div class="thumb-wrap">
       <img class="thumb" src="${item.image || '/images/hero.jpg'}" alt="${item.title || ''}" loading="lazy">

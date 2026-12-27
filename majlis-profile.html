@@ -87,7 +87,7 @@
 
 <nav>
   <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
-  <a href="/majlis.html" class="back">→ مجلس البرزخ</a>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
 </nav>
 
 <main id="main-content">
@@ -175,7 +175,7 @@ async function loadProfile(){
 }
 
 function postCardHTML(p){
-  return `<a class="post-card" href="/majlis-post.html?id=${p.id}">
+  return `<a class="post-card" href="/majlis-post?id=${p.id}">
     <span class="post-cat">${escapeHTML(p.category)}</span>
     <h3>${escapeHTML(p.title)}</h3>
     <div class="post-meta">
@@ -189,7 +189,7 @@ function postCardHTML(p){
 function renderPage(){
   const main = document.getElementById('main-content');
   if(!profileUser){
-    main.innerHTML = `<p class="empty-state">المستخدم ده مش موجود.<br><a href="/majlis.html" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
+    main.innerHTML = `<p class="empty-state">المستخدم ده مش موجود.<br><a href="/majlis" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
     return;
   }
   const isOwn = currentUser && currentUser.username === profileUser.username;
@@ -205,8 +205,8 @@ function renderPage(){
       ${isOwn ? `<button class="btn btn-ghost" id="edit-btn" style="margin-inline-start:auto;">تعديل البروفايل</button>` : ''}
     </div>
     <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px;">
-      <a class="btn btn-ghost" href="/majlis-space.html?u=${encodeURIComponent(profileUser.username)}">المساحة الشخصية ↗</a>
-      <a class="btn btn-ghost" href="/majlis-notebook.html?u=${encodeURIComponent(profileUser.username)}">دفتر البرزخ ↗</a>
+      <a class="btn btn-ghost" href="/majlis-space?u=${encodeURIComponent(profileUser.username)}">المساحة الشخصية ↗</a>
+      <a class="btn btn-ghost" href="/majlis-notebook?u=${encodeURIComponent(profileUser.username)}">دفتر البرزخ ↗</a>
     </div>
     <p class="profile-bio${profileUser.bio ? '' : ' empty'}">${profileUser.bio ? escapeHTML(profileUser.bio) : 'من غير نبذة لسه.'}</p>
 
@@ -277,7 +277,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
     statusEl.textContent = '';
     closeEditModal();
     if(usernameChanged){
-      window.location.href = `/majlis-profile.html?u=${encodeURIComponent(data.user.username)}`;
+      window.location.href = `/majlis-profile?u=${encodeURIComponent(data.user.username)}`;
       return;
     }
     renderPage();
@@ -289,7 +289,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
 
 async function init(){
   if(!username){
-    document.getElementById('main-content').innerHTML = `<p class="empty-state">رابط بروفايل غير صالح.<br><a href="/majlis.html" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
+    document.getElementById('main-content').innerHTML = `<p class="empty-state">رابط بروفايل غير صالح.<br><a href="/majlis" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
     return;
   }
   await fetchSession();

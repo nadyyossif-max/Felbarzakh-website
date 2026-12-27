@@ -226,14 +226,14 @@
     <button class="nav-toggle" id="nav-toggle" aria-label="فتح القائمة" aria-expanded="false">☰</button>
   </div>
   <ul id="nav-list">
-    <li><a href="/episodes.html">القناة</a></li>
-    <li><a href="/articles.html">المقالات</a></li>
+    <li><a href="/episodes">القناة</a></li>
+    <li><a href="/articles">المقالات</a></li>
     <li><a href="#works">الأعمال</a></li>
     <li><a href="#writer">الكاتب</a></li>
     <li><a href="#team">الفريق</a></li>
-    <li><a href="/files.html">ملفات البرزخ</a></li>
-    <li><a href="/majlis.html">مجلس البرزخ</a></li>
-    <li><a href="/portfolio.html">بورتفوليو</a></li>
+    <li><a href="/files">ملفات البرزخ</a></li>
+    <li><a href="/majlis">مجلس البرزخ</a></li>
+    <li><a href="/portfolio">بورتفوليو</a></li>
     <li><a href="#services">خدمات الكتابة</a></li>
     <li><a href="#contact">تواصل</a></li>
   </ul>
@@ -251,25 +251,25 @@
 
 <section class="portals">
   <div class="portals-grid">
-    <a class="portal-card reveal" href="/episodes.html">
+    <a class="portal-card reveal" href="/episodes">
       <span class="pc-icon">◆</span>
       <span class="pc-title">حلقات القناة</span>
       <span class="pc-desc">أرشيف حلقات في البرزخ الوثائقية والفلسفية</span>
       <span class="pc-btn">شاهد الحلقات ↗</span>
     </a>
-    <a class="portal-card reveal" href="/articles.html">
+    <a class="portal-card reveal" href="/articles">
       <span class="pc-icon">◆</span>
       <span class="pc-title">المقالات</span>
       <span class="pc-desc">نصوص وكتابات موسّعة حول أفكار القناة</span>
       <span class="pc-btn">اقرأ المقالات ↗</span>
     </a>
-    <a class="portal-card reveal" href="/files.html">
+    <a class="portal-card reveal" href="/files">
       <span class="pc-icon">◆</span>
       <span class="pc-title">ملفات البرزخ</span>
       <span class="pc-desc">أرشيف ثقافي يحوّل موضوعات القناة إلى ملفات معرفية متكاملة</span>
       <span class="pc-btn">استكشف الملفات ↗</span>
     </a>
-    <a class="portal-card reveal" href="/majlis.html">
+    <a class="portal-card reveal" href="/majlis">
       <span class="pc-icon">◆</span>
       <span class="pc-title">مجلس البرزخ</span>
       <span class="pc-desc">مساحة للنقاش والاختلاف والأفكار التي تستحق أن تُسمع</span>
@@ -410,10 +410,10 @@ document.getElementById('year').textContent = new Date().getFullYear();
     return div.innerHTML;
   }
   function renderLoggedOut(){
-    box.innerHTML = `<a class="auth-btn" href="/majlis.html">دخول</a><a class="auth-btn primary" href="/majlis.html">إنشاء حساب</a>`;
+    box.innerHTML = `<a class="auth-btn" href="/majlis">دخول</a><a class="auth-btn primary" href="/majlis">إنشاء حساب</a>`;
   }
   function renderLoggedIn(user){
-    box.innerHTML = `<a class="who" href="/majlis-profile.html?u=${encodeURIComponent(user.username)}">${escapeHTML(user.username)}</a><a class="auth-btn" href="/majlis.html">مجلس البرزخ</a>`;
+    box.innerHTML = `<a class="who" href="/majlis-profile?u=${encodeURIComponent(user.username)}">${escapeHTML(user.username)}</a><a class="auth-btn" href="/majlis">مجلس البرزخ</a>`;
   }
   fetch('/api/community/session', { credentials: 'include' })
     .then(r => r.json())

@@ -149,8 +149,8 @@
 
 <nav>
   <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
-  <a href="/files.html" class="back">ملفات البرزخ</a>
-  <a href="/index.html" class="back">→ الرئيسية</a>
+  <a href="/files" class="back">ملفات البرزخ</a>
+  <a href="/" class="back">→ الرئيسية</a>
 </nav>
 
 <div class="page-hero">
@@ -310,9 +310,9 @@ function renderAuthArea(){
         ${currentUser.avatar_url
           ? `<img class="avatar" src="${escapeHTML(currentUser.avatar_url)}" alt="">`
           : `<span class="avatar-fallback">${escapeHTML(currentUser.username.charAt(0))}</span>`}
-        <a class="uname" href="/majlis-profile.html?u=${encodeURIComponent(currentUser.username)}">${escapeHTML(currentUser.username)}</a>${currentUser.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
-        <a class="btn btn-ghost btn-small" href="/majlis-space.html">مساحتي</a>
-        <a class="btn btn-ghost btn-small" href="/majlis-notebook.html">دفتر البرزخ</a>
+        <a class="uname" href="/majlis-profile?u=${encodeURIComponent(currentUser.username)}">${escapeHTML(currentUser.username)}</a>${currentUser.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
+        <a class="btn btn-ghost btn-small" href="/majlis-space">مساحتي</a>
+        <a class="btn btn-ghost btn-small" href="/majlis-notebook">دفتر البرزخ</a>
         <button class="btn btn-ghost btn-small" id="logout-btn">خروج</button>
       </div>`;
     document.getElementById('logout-btn').addEventListener('click', logout);
@@ -574,12 +574,12 @@ function renderFilters(){
 
 function postCardHTML(p){
   const pinned = p.is_pinned ? ' pinned' : '';
-  return `<div class="post-card${pinned}" data-href="/majlis-post.html?id=${p.id}">
+  return `<div class="post-card${pinned}" data-href="/majlis-post?id=${p.id}">
     <div class="post-top">
       ${p.avatar_url
         ? `<img class="avatar" style="width:24px;height:24px;" src="${escapeHTML(p.avatar_url)}" alt="">`
         : `<span class="avatar-fallback" style="width:24px;height:24px;font-size:.8rem;">${escapeHTML((p.username||'?').charAt(0))}</span>`}
-      <a class="uname" href="/majlis-profile.html?u=${encodeURIComponent(p.username)}" onclick="event.stopPropagation()">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
+      <a class="uname" href="/majlis-profile?u=${encodeURIComponent(p.username)}" onclick="event.stopPropagation()">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
       <span class="dot">·</span>
       <span>${timeAgo(p.created_at)}</span>
       <span class="post-cat">${escapeHTML(p.category)}</span>

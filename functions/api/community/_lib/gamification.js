@@ -32,7 +32,7 @@ async function grantBadge(db, userId, key) {
     await db.prepare('INSERT INTO user_badges (user_id, badge_key) VALUES (?, ?)').bind(userId, key).run();
     const badge = BADGES[key];
     if (badge) {
-      await notify(db, userId, 'badge', `مبروك، حصلت على شارة "${badge.label}" ${badge.icon}`, '/majlis-space.html');
+      await notify(db, userId, 'badge', `مبروك، حصلت على شارة "${badge.label}" ${badge.icon}`, '/majlis-space');
     }
   } catch (e) { console.error('grantBadge failed', e); }
 }

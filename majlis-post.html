@@ -125,7 +125,7 @@
 
 <nav>
   <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
-  <a href="/majlis.html" class="back">→ مجلس البرزخ</a>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
 </nav>
 
 <main id="main-content">
@@ -266,7 +266,7 @@ async function fetchSession(){
 function renderPage(){
   const main = document.getElementById('main-content');
   if(!postData){
-    main.innerHTML = `<p class="empty-state">المنشور ده مش موجود، أو اتحذف.<br><a href="/majlis.html" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
+    main.innerHTML = `<p class="empty-state">المنشور ده مش موجود، أو اتحذف.<br><a href="/majlis" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
     return;
   }
   const p = postData;
@@ -275,7 +275,7 @@ function renderPage(){
   main.innerHTML = `
     <div class="post-top">
       ${avatarHTML(p.username, p.avatar_url)}
-      <a class="uname" href="/majlis-profile.html?u=${encodeURIComponent(p.username)}">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
+      <a class="uname" href="/majlis-profile?u=${encodeURIComponent(p.username)}">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
       <span class="dot">·</span>
       <span>${timeAgo(p.created_at)}</span>
       <span class="post-cat">${escapeHTML(p.category)}</span>
@@ -337,7 +337,7 @@ function renderCommentFormArea(){
     el.innerHTML = `
       <div class="login-prompt">
         <span>لازم تسجل دخول عشان تشارك بتعليق.</span>
-        <a href="/majlis.html" class="btn btn-ghost">تسجيل الدخول</a>
+        <a href="/majlis" class="btn btn-ghost">تسجيل الدخول</a>
       </div>`;
   }
 }
@@ -347,7 +347,7 @@ function commentHTML(c, isReply){
   return `<div class="comment" data-id="${c.id}">
     <div class="post-top" style="margin-bottom:0;">
       ${avatarHTML(c.username, c.avatar_url, 'avatar-sm')}
-      <a class="uname" href="/majlis-profile.html?u=${encodeURIComponent(c.username)}">${escapeHTML(c.username)}</a>${c.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
+      <a class="uname" href="/majlis-profile?u=${encodeURIComponent(c.username)}">${escapeHTML(c.username)}</a>${c.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
       <span class="dot">·</span>
       <span>${timeAgo(c.created_at)}</span>
     </div>
@@ -406,7 +406,7 @@ function renderComments(){
   });
   container.querySelectorAll('.reply-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      if(!currentUser){ window.location.href = '/majlis.html'; return; }
+      if(!currentUser){ window.location.href = '/majlis'; return; }
       const form = document.getElementById(`reply-form-${btn.dataset.id}`);
       form.classList.toggle('open');
     });
@@ -423,7 +423,7 @@ function renderComments(){
 /* ---------- actions ---------- */
 
 async function toggleReaction(targetType, targetId, reactionType, barEl){
-  if(!currentUser){ window.location.href = '/majlis.html'; return; }
+  if(!currentUser){ window.location.href = '/majlis'; return; }
   try{
     const res = await fetch(`${API}/likes`, {
       method: 'POST', credentials: 'include',
@@ -439,7 +439,7 @@ async function toggleReaction(targetType, targetId, reactionType, barEl){
 }
 
 async function reportContent(targetType, targetId){
-  if(!currentUser){ window.location.href = '/majlis.html'; return; }
+  if(!currentUser){ window.location.href = '/majlis'; return; }
   if(!confirm('تأكيد الإبلاغ عن المحتوى ده؟')) return;
   try{
     await fetch(`${API}/reports`, {
@@ -457,7 +457,7 @@ async function deletePost(){
   if(!confirm('متأكد إنك عايز تحذف المنشور ده؟ الإجراء ده مش قابل للتراجع.')) return;
   try{
     const res = await fetch(`${API}/posts/${postId}`, { method: 'DELETE', credentials: 'include' });
-    if(res.ok){ window.location.href = '/majlis.html'; }
+    if(res.ok){ window.location.href = '/majlis'; }
   } catch(e){}
 }
 
@@ -568,7 +568,7 @@ async function loadComments(){
 
 async function init(){
   if(!postId){
-    document.getElementById('main-content').innerHTML = `<p class="empty-state">رابط منشور غير صالح.<br><a href="/majlis.html" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
+    document.getElementById('main-content').innerHTML = `<p class="empty-state">رابط منشور غير صالح.<br><a href="/majlis" class="btn btn-ghost" style="margin-top:16px;">رجوع لمجلس البرزخ</a></p>`;
     return;
   }
   await fetchSession();

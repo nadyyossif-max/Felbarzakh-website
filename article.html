@@ -93,8 +93,8 @@
 <nav>
   <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
   <div class="nav-links">
-    <a href="/articles.html" class="back">→ كل المقالات</a>
-    <a href="/index.html" class="back">الرئيسية</a>
+    <a href="/articles" class="back">→ كل المقالات</a>
+    <a href="/" class="back">الرئيسية</a>
   </div>
 </nav>
 
@@ -202,8 +202,8 @@ function render(article){
       <div class="article-body">${renderMarkdown(article.description || '')}</div>
       <div class="article-foot">
         ${article.link ? `<a class="btn btn-primary" href="${escapeHTML(article.link)}" target="_blank" rel="noopener">المصدر الأصلي ↗</a>` : ''}
-        <a class="btn btn-ghost" href="/articles.html">كل المقالات ↗</a>
-        <a class="btn btn-ghost" href="/majlis.html">ناقش في مجلس البرزخ ↗</a>
+        <a class="btn btn-ghost" href="/articles">كل المقالات ↗</a>
+        <a class="btn btn-ghost" href="/majlis">ناقش في مجلس البرزخ ↗</a>
       </div>
     </main>
   `;
@@ -246,7 +246,7 @@ fetch('/content/articles.json').then(r => r.json()).then(data => {
 
   if(!article){
     document.getElementById('article-root').innerHTML =
-      `<p style="padding:160px 8vw; text-align:center; color:var(--mist2);">المقال غير موجود. <a href="/articles.html" style="color:var(--gold-bright);">ارجع لكل المقالات ↗</a></p>`;
+      `<p style="padding:160px 8vw; text-align:center; color:var(--mist2);">المقال غير موجود. <a href="/articles" style="color:var(--gold-bright);">ارجع لكل المقالات ↗</a></p>`;
     return;
   }
   render(article);
