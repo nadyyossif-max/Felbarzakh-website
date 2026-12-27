@@ -117,12 +117,14 @@ async function init(){
     <div class="view-switch">
       <button class="view-btn active" data-view="reports">البلاغات</button>
       <button class="view-btn" data-view="users">المستخدمين</button>
+      <button class="view-btn" data-view="mail">إيميلات فشلت</button>
     </div>
     <div id="reports-section">
       <div class="tabs" id="tabs"></div>
       <div id="reports-list"></div>
     </div>
     <div id="users-section" style="display:none;"></div>
+    <div id="mail-failures-section" style="display:none;"></div>
   `;
   document.querySelectorAll('.view-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -130,7 +132,9 @@ async function init(){
       const view = btn.dataset.view;
       document.getElementById('reports-section').style.display = view === 'reports' ? '' : 'none';
       document.getElementById('users-section').style.display = view === 'users' ? '' : 'none';
+      document.getElementById('mail-failures-section').style.display = view === 'mail' ? '' : 'none';
       if(view === 'users') loadUsers();
+      if(view === 'mail') loadMailFailures();
     });
   });
   renderTabs();
@@ -257,6 +261,54 @@ function wireCardActions(){
       loadReports(); loadStats();
     });
   });
+}
+
+/* ---------- mail failures ---------- */
+
+async function loadMailFailures(){
+  const container = document.getElementById('mail-failures-section');
+  container.innerHTML = `<p class="empty-state">بنجيب السجل...</p>`;
+  try{
+    const res = await fetch(`${API}/admin/mail-failures`, { credentials: 'include' });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok){ container.innerHTML = `<p class="empty-state">${escapeHTML(data.error || 'مقدرناش نجيب السجل.')}</p>`; return; }
+    const rows = data.failures || [];
+    if(rows.length === 0){
+      container.innerHTML = `<p class="empty-state">مفيش إيميلات فشلت. تمام.</p>`;
+      return;
+    }
+    container.innerHTML = rows.map(f => `
+      <div class="user-row">
+        <div class="user-main">
+          <span class="uname">${escapeHTML(f.email || '')}</span>
+          <span class="user-tag">${f.kind === 'verify' ? 'كود تأكيد' : 'كود استعادة'}</span>
+          <div class="user-meta">
+            <span>${escapeHTML(f.username || '')}</span>
+            <span>${escapeHTML(f.provider || 'بدون مزود')}</span>
+            <span>محاولات: ${f.attempts ?? 0}</span>
+            <span dir="ltr">${escapeHTML(f.created_at || '')}</span>
+          </div>
+          <div class="user-meta"><span dir="ltr">${escapeHTML((f.error || '').slice(0, 180))}</span></div>
+        </div>
+        <button class="btn mail-failure-done" data-id="${f.id}">تم</button>
+      </div>
+    `).join('');
+    container.querySelectorAll('.mail-failure-done').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try{
+          await fetch(`${API}/admin/mail-failures`, {
+            method: 'PATCH', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: parseInt(btn.dataset.id, 10) })
+          });
+          loadMailFailures();
+        }catch(e){ btn.disabled = false; }
+      });
+    });
+  }catch(e){
+    container.innerHTML = `<p class="empty-state">حصل خطأ في الاتصال، جرّب تاني.</p>`;
+  }
 }
 
 /* ---------- users ---------- */

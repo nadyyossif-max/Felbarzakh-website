@@ -42,21 +42,29 @@ export async function sendMail(env, { to, subject, text, html }) {
   if (!provider) return { sent: false, reason: 'not-configured' };
   if (!to) return { sent: false, reason: 'no-recipient' };
 
-  try {
-    if (provider === 'stub') {
-      console.log('[mail stub] would send to', to, '|', subject);
-      return { sent: true, provider };
+  // Two attempts: a single transient failure (a slow token call, a 5xx from
+  // the provider) should not cost a member his code. The second attempt is
+  // reported with whatever the provider said.
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      if (provider === 'stub') {
+        console.log('[mail stub] would send to', to, '|', subject);
+        return { sent: true, provider, attempts: attempt };
+      }
+      if (provider === 'gmail') {
+        await sendViaGmail(env, { to, subject, text, html });
+      } else {
+        await sendViaBrevo(env, { to, subject, text, html });
+      }
+      return { sent: true, provider, attempts: attempt };
+    } catch (e) {
+      lastError = (e && e.message) || String(e);
+      console.error('sendMail failed', provider, 'attempt', attempt, 'to', to, lastError);
+      if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    if (provider === 'gmail') {
-      await sendViaGmail(env, { to, subject, text, html });
-      return { sent: true, provider };
-    }
-    await sendViaBrevo(env, { to, subject, text, html });
-    return { sent: true, provider };
-  } catch (e) {
-    console.error('sendMail failed', provider, e && e.message);
-    return { sent: false, provider, reason: 'send-failed' };
   }
+  return { sent: false, provider, reason: 'send-failed', error: lastError, attempts: 2 };
 }
 
 /* ------------------------------------------------------------------ gmail */

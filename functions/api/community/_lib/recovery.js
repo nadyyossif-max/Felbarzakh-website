@@ -45,6 +45,23 @@ async function migrate(db) {
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_email_tokens_user ON email_tokens(user_id, kind)').run();
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_email_tokens_expires ON email_tokens(expires_at)').run();
 
+  // Every send that failed after its retry, so a silent mail failure has a
+  // visible record the owner can see in the admin panel instead of vanishing
+  // into a log nobody reads.
+  await db.prepare(`CREATE TABLE IF NOT EXISTS mail_failures (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    username TEXT,
+    email TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    provider TEXT,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at TEXT
+  )`).run();
+  await db.prepare('CREATE INDEX IF NOT EXISTS idx_mail_failures_open ON mail_failures(resolved_at)').run();
+
   // Accounts that already exist were created before any email was ever
   // confirmed, so they are marked verified in the same breath as the column is
   // added. The ALTER succeeds exactly once, which is what keeps this a
@@ -174,4 +191,22 @@ export async function markVerified(db, userId) {
   await db.prepare(
     "UPDATE users SET email_verified = 1, email_verified_at = datetime('now') WHERE id = ?"
   ).bind(userId).run();
+}
+
+/* ----------------------------------------------------------- mail failures */
+
+// One row per failed send, after the retry. Kept until an admin marks it done.
+export async function recordMailFailure(db, { userId, username, email, kind, provider, attempts, error }) {
+  await db.prepare(
+    `INSERT INTO mail_failures (user_id, username, email, kind, provider, attempts, error)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).bind(userId || null, username || null, String(email || ''), kind || 'verify', provider || null, attempts || 0, String(error || '').slice(0, 500)).run();
+}
+
+export async function openMailFailures(db, limit = 50) {
+  const { results } = await db.prepare(
+    `SELECT id, user_id, username, email, kind, provider, attempts, error, created_at
+     FROM mail_failures WHERE resolved_at IS NULL ORDER BY id DESC LIMIT ?`
+  ).bind(limit).all();
+  return results || [];
 }

@@ -625,6 +625,23 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   });
 })();
 
+// A code that did not go out must not look like one that did: the banner keeps
+// the member on the page and tells him to ask for another one, which is the
+// endpoint that reports its own failures.
+function showCodeSendFailure(){
+  const banner = document.getElementById('verify-banner');
+  if(!banner) return;
+  banner.style.display = '';
+  let line = document.getElementById('code-send-failed');
+  if(!line){
+    line = document.createElement('span');
+    line.id = 'code-send-failed';
+    line.style.cssText = 'display:block; margin-top:8px; color:#e0c496;';
+    banner.appendChild(line);
+  }
+  line.textContent = 'مقدرناش نبعت الكود دلوقتي — اضغط «أكّد بريدك من هنا» واطلب كود جديد.';
+}
+
 document.getElementById('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errEl = document.getElementById('register-error');
@@ -654,7 +671,13 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     closeAuthModal();
     document.getElementById('register-form').reset();
     if (window.turnstile) window.turnstile.reset(turnstileEl);
-    if(data.verification_required){ location.href = '/verify'; }
+    if(data.verification_required){
+      if(data.code_sent === false){
+        showCodeSendFailure();
+      } else {
+        location.href = '/verify';
+      }
+    }
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
     if (window.turnstile) window.turnstile.reset(turnstileEl);

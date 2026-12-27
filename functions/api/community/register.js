@@ -6,6 +6,7 @@ import { hashPassword, randomToken, sessionCookie } from './_lib/crypto.js';
 import { verifyTurnstile } from './_lib/turnstile.js';
 import { ensureRecoverySchema, issueCode } from './_lib/recovery.js';
 import { mailConfigured, sendMail } from './_lib/mail.js';
+import { reportMailFailure } from './_lib/mail-alerts.js';
 import { verifyCodeEmail } from './_lib/emails.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
@@ -70,11 +71,16 @@ export async function onRequestPost(context) {
     'INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'
   ).bind(token, userId, expiresAt).run();
 
-  // The confirmation code goes out after the response; a slow mail provider
-  // must not slow down signup, and a failed send must not break it.
+  // The confirmation code is sent before the response, and its outcome is
+  // reported in it: a member whose code did not go out has to be told, not
+  // left waiting for a message that will never arrive.
+  let codeSent = false;
   if (needsVerification) {
-    const mail = sendVerificationCode(env, db, userId, username, email);
-    if (context.waitUntil) context.waitUntil(mail); else await mail;
+    const mail = await sendVerificationCode(env, db, userId, username, email);
+    codeSent = !!mail.sent;
+    if (!codeSent) {
+      await reportMailFailure(env, db, { userId, username, email, kind: 'verify', result: mail });
+    }
   }
 
   // Tell the admin(s) about the new account. Never blocks or breaks registration.
@@ -93,6 +99,7 @@ export async function onRequestPost(context) {
         is_admin: false,
       },
       verification_required: needsVerification,
+      code_sent: needsVerification ? codeSent : true,
     },
     201,
     { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) }
@@ -104,9 +111,10 @@ async function sendVerificationCode(env, db, userId, username, email) {
     const { code } = await issueCode(db, userId, 'verify');
     const url = new URL(env.SITE_URL || 'https://felbarzakh-website.pages.dev');
     const message = verifyCodeEmail({ username, code, siteUrl: url.origin });
-    await sendMail(env, { to: email, ...message });
+    return await sendMail(env, { to: email, ...message });
   } catch (e) {
     console.error('verification code send failed', e && e.message);
+    return { sent: false, reason: 'exception', error: (e && e.message) || 'unknown' };
   }
 }
 
