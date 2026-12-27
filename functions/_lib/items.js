@@ -370,6 +370,12 @@ export const SECURITY_HEADERS = {
   'Permissions-Policy': 'geolocation=(), microphone=(), camera=()',
 };
 
+/* The Content-Security-Policy the pages get from _headers. A page rendered by a
+   Function never passes through that file, so it carries the policy itself.
+   This string is the strict rule in _headers, character for character: change
+   one and change the other. */
+export const PAGE_CSP = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com; frame-src https://challenges.cloudflare.com; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'self'; upgrade-insecure-requests";
+
 export function htmlResponse(html, status = 200) {
   return new Response(html, {
     status,
@@ -377,6 +383,7 @@ export function htmlResponse(html, status = 200) {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': status === 200 ? 'public, max-age=0, must-revalidate' : 'no-store',
       ...SECURITY_HEADERS,
+      'Content-Security-Policy': PAGE_CSP,
     },
   });
 }
