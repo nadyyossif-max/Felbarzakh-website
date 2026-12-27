@@ -15,6 +15,10 @@
 
 const TOKEN_CACHE = { value: null, expiresAt: 0 };
 
+// A raw non-ASCII display name in a header is what pushes mail into spam, so the
+// name is RFC 2047 encoded the same way the Subject is.
+const SENDER_NAME = 'في البرزخ';
+
 export function mailConfigured(env) {
   const provider = String(env.MAIL_PROVIDER || '').trim().toLowerCase();
   if (provider === 'stub') return 'stub';
@@ -95,7 +99,7 @@ function buildMime(env, { to, subject, text, html }) {
   const from = senderAddress(env);
   const body = html || `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.9">${String(text || '').replace(/\n/g, '<br>')}</div>`;
   const headers = [
-    `From: "في البرزخ" <${from}>`,
+    `From: =?UTF-8?B?${base64Utf8(SENDER_NAME)}?= <${from}>`,
     `To: <${to}>`,
     `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
     'MIME-Version: 1.0',
