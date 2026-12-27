@@ -175,7 +175,7 @@ function renderPage(tpl, { head, body }) {
     .replace(HEAD_RE, head)
     .replace(ROOT_RE, `<div id="article-root">\n${body}\n</div>`)
     .replace('<link rel="stylesheet" href="/fonts/fonts.css">',
-      '<link rel="stylesheet" href="/fonts/fonts.css">\n<script>window.__STATIC__=1;</script>');
+      '<link rel="stylesheet" href="/fonts/fonts.css">\n<script src="/js/static-page.js"></script>');
 }
 
 function articleBody(item) {
