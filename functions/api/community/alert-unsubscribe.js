@@ -7,7 +7,7 @@
 // The change happens on the POST, not on the GET: mail scanners and link
 // previews open links by themselves, and nobody should lose their alerts
 // because a robot fetched the page.
-import { ensureAlertSchema, optOutByToken } from './_lib/dm-alerts.js';
+import { ensureAlertSchema, findOptOutToken, optOutByToken } from './_lib/dm-alerts.js';
 
 function page({ title, heading, body, form }) {
   return new Response(`<!DOCTYPE html>
@@ -58,7 +58,8 @@ function page({ title, heading, body, form }) {
 export async function onRequestGet(context) {
   const { request, env } = context;
   const token = new URL(request.url).searchParams.get('t') || '';
-  if (!token) {
+  await ensureAlertSchema(env.DB);
+  if (!(await findOptOutToken(env.DB, token))) {
     return page({
       title: 'اللينك مش شغال',
       heading: 'اللينك مش شغال',

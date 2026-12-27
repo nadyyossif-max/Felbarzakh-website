@@ -3,8 +3,9 @@
 //
 // The recovery work added columns to users and an email_tokens table, the
 // messages work added dm_threads and dm_messages, and the message-alert work
-// added dm_presence, dm_alert_state, dm_alert_optouts and one users column. There is no migration runner
-// in this project: the code creates them on first use.
+// added dm_presence, dm_alert_state, dm_alert_optouts and one users column.
+// There is no migration runner in this project: the code creates them on first
+// use.
 // Doing that here — once, before any endpoint reads those columns — means no
 // endpoint can ever hit a database that has not been migrated yet. It is
 // idempotent and memoised per isolate, so the cost is one check per cold start.

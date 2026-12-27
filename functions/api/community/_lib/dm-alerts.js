@@ -150,15 +150,22 @@ export async function issueOptOutUrl(env, db, userId, siteUrl) {
   return `${siteUrl}/api/community/alert-unsubscribe?t=${token}`;
 }
 
-// The token in the link decides whose alerts stop; nothing else in the request
-// is trusted. Returns the member id, or null when the token is not one of ours.
-export async function optOutByToken(db, token) {
+// Whose link this is, without changing anything: the confirmation page uses it
+// so a dead link says so straight away.
+export async function findOptOutToken(db, token) {
   if (!token) return null;
   const row = await db.prepare('SELECT user_id FROM dm_alert_optouts WHERE token_hash = ?')
     .bind(await sha256Hex(String(token))).first();
-  if (!row) return null;
-  await setAlertsEnabled(db, row.user_id, false);
-  return row.user_id;
+  return row ? row.user_id : null;
+}
+
+// The token in the link decides whose alerts stop; nothing else in the request
+// is trusted. Returns the member id, or null when the token is not one of ours.
+export async function optOutByToken(db, token) {
+  const userId = await findOptOutToken(db, token);
+  if (!userId) return null;
+  await setAlertsEnabled(db, userId, false);
+  return userId;
 }
 
 /* ------------------------------------------------------------------ email */
