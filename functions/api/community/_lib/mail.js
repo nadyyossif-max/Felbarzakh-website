@@ -7,6 +7,9 @@ import { randomToken } from './crypto.js';
 // Configured entirely from the Cloudflare project's environment variables:
 //   MAIL_PROVIDER=gmail   -> GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN
 //                            (optionally GMAIL_FROM, defaults to nadyyossif@gmail.com)
+//   MAIL_PROVIDER=apps_script -> MAIL_RELAY_URL, MAIL_RELAY_SECRET
+//                            (a small Google Apps Script on the owner's account that
+//                            calls MailApp; no OAuth client, nothing that expires)
 //   MAIL_PROVIDER=brevo   -> BREVO_API_KEY (optionally BREVO_SENDER_EMAIL)
 //   MAIL_PROVIDER=stub    -> sends nothing, reports success; for testing the code
 //                            paths before real credentials exist
@@ -29,6 +32,9 @@ export function mailConfigured(env) {
   }
   if (provider === 'brevo') {
     return env.BREVO_API_KEY ? 'brevo' : null;
+  }
+  if (provider === 'apps_script') {
+    return env.MAIL_RELAY_URL && env.MAIL_RELAY_SECRET ? 'apps_script' : null;
   }
   return null;
 }
@@ -54,6 +60,8 @@ export async function sendMail(env, { to, subject, text, html }) {
       }
       if (provider === 'gmail') {
         await sendViaGmail(env, { to, subject, text, html });
+      } else if (provider === 'apps_script') {
+        await sendViaAppsScript(env, { to, subject, text, html });
       } else {
         await sendViaBrevo(env, { to, subject, text, html });
       }
@@ -166,6 +174,40 @@ async function sendViaGmail(env, message) {
     const detail = (await res.text()).slice(0, 200);
     throw new Error(`gmail send ${res.status}: ${detail}`);
   }
+}
+
+/* ------------------------------------------------------------ apps script */
+
+// The relay is a Google Apps Script web app on the owner's own account, which
+// calls MailApp. Google answers 200 even when the script refused, so the body
+// decides: anything but {"ok":true} is a failed send, and the retry, the
+// mail_failures row, the bell and the member-facing line all behave as they do
+// for any other provider failure.
+async function sendViaAppsScript(env, { to, subject, text, html }) {
+  const url = String(env.MAIL_RELAY_URL || '').trim();
+  const plain = String(text || '').trim() || stripTags(html || '');
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      secret: env.MAIL_RELAY_SECRET,
+      to,
+      subject,
+      text: plain,
+      html: html || '',
+      from_name: SENDER_NAME,
+    }),
+    redirect: 'follow',
+  });
+  const detail = (await res.text()).slice(0, 300);
+  if (!res.ok) throw new Error(`relay ${res.status}: ${detail}`);
+  let data = null;
+  try {
+    data = JSON.parse(detail);
+  } catch {
+    data = null;
+  }
+  if (!data || data.ok !== true) throw new Error(`relay refused: ${detail}`);
 }
 
 /* ------------------------------------------------------------------ brevo */
