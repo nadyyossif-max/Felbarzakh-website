@@ -1,6 +1,6 @@
 // functions/api/community/profile.js
 // PATCH { bio?, avatar_url?, username? } -> updates the logged-in user's own profile.
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { cleanUrl } from './_lib/urls.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
@@ -11,6 +11,9 @@ export async function onRequestPatch(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

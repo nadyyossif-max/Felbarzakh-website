@@ -1,7 +1,7 @@
 // functions/api/community/reports.js
 // POST { target_type: 'post'|'comment', target_id, reason? } -> files a report
 // (requires login). Reports are reviewed later from the admin/moderation panel.
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -9,6 +9,9 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

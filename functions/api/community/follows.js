@@ -2,7 +2,7 @@
 // POST { post_id } -> toggles following that discussion on/off. Returns { following }.
 // GET  ?post_id=<id> -> { following: true|false } for the current user on that post.
 //      (no post_id) -> list of posts the current user follows.
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -10,6 +10,9 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

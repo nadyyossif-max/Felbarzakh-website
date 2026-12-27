@@ -13,7 +13,7 @@
 // DELETE { save_id } -> removes any of the current user's saved items.
 // GET    ?username=<name> -> list that user's saved items publicly (no login needed, read-only).
 //        (no username, logged in)          -> list the current user's own saved items.
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { cleanUrl } from './_lib/urls.js';
 
 const DB_TARGET_TYPES = ['post', 'comment'];
@@ -25,6 +25,9 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {
@@ -92,6 +95,9 @@ export async function onRequestDelete(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {
