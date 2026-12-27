@@ -128,6 +128,9 @@
   .verify-banner a{color:var(--gold-bright); font-weight:700; text-decoration:underline;}
   .auth-help-note{margin-top:12px; font-size:.83rem; line-height:1.9; color:var(--mist2); background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.22); border-radius:10px; padding:12px 14px;}
   .auth-help-note[hidden]{display:none;}
+  .forgot-panel{margin-top:16px; padding-top:16px; border-top:1px solid rgba(201,168,118,.18);}
+  .forgot-panel[hidden]{display:none;}
+  .forgot-hint{font-size:.84rem; line-height:1.8; color:var(--mist2); margin-bottom:12px;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
 
   footer{text-align:center; padding:36px 6vw; color:var(--mist2); font-size:.78rem; border-top:1px solid rgba(201,168,118,.15); position:relative; z-index:2;}
@@ -226,7 +229,15 @@
       <p class="auth-help">
         <a href="#" id="forgot-link">نسيت كلمة المرور؟</a>
       </p>
-      <p class="auth-help-note" id="forgot-note" hidden></p>
+      <div class="forgot-panel" id="forgot-panel" hidden>
+        <p class="forgot-hint">اكتب بريدك وهنبعتلك لينك إعادة تعيين كلمة المرور.</p>
+        <div class="field">
+          <label for="forgot-email">البريد الإلكتروني</label>
+          <input type="email" id="forgot-email" autocomplete="email" placeholder="name@example.com">
+        </div>
+        <button type="button" class="btn btn-primary" id="forgot-submit" style="width:100%; justify-content:center;">ابعت لينك إعادة التعيين</button>
+        <p class="auth-help-note" id="forgot-note" hidden></p>
+      </div>
     </div>
 
     <div class="auth-panel" id="panel-register">
@@ -467,26 +478,62 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   }
 });
 
-/* "forgot password": no email is wired yet, so the answer tells the member to
-   ask the admin, who can hand them a one-time link from the panel. */
-document.getElementById('forgot-link').addEventListener('click', async (e) => {
-  e.preventDefault();
+/* "forgot password": always opens an email field, whether or not the site can
+   send mail yet. The member types the address and submits; the answer is the
+   same neutral line either way, and when sending is not set up the server's
+   answer says so plainly and points to the admin. */
+(function(){
+  const link = document.getElementById('forgot-link');
+  const panel = document.getElementById('forgot-panel');
+  const emailInput = document.getElementById('forgot-email');
+  const submitBtn = document.getElementById('forgot-submit');
   const note = document.getElementById('forgot-note');
-  const email = document.getElementById('login-email').value.trim();
-  note.hidden = false;
-  note.textContent = 'بنجهّز الرسالة...';
-  try{
-    const res = await fetch(`${API}/password/forgot`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
-    });
-    const data = await res.json();
-    note.textContent = data.message || 'كلّم إدارة المجلس وهتوصلك لينك إعادة تعيين.';
-  }catch(err){
-    note.textContent = 'كلّم إدارة المجلس وهتوصلك لينك إعادة تعيين صالح ٦٠ دقيقة.';
+
+  function say(text, isError){
+    note.hidden = false;
+    note.textContent = text;
+    note.style.color = isError ? '#d98a8a' : '';
   }
-});
+
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    panel.hidden = false;
+    if(!emailInput.value) emailInput.value = document.getElementById('login-email').value.trim();
+    note.hidden = true;
+    emailInput.focus();
+  });
+
+  emailInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ e.preventDefault(); submitBtn.click(); }
+  });
+
+  submitBtn.addEventListener('click', async () => {
+    const email = emailInput.value.trim();
+    note.hidden = false;
+    note.style.color = '';
+    if(!email){ say('اكتب بريدك الأول.', true); emailInput.focus(); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ say('البريد الإلكتروني مش صحيح.', true); emailInput.focus(); return; }
+
+    submitBtn.disabled = true;
+    const label = submitBtn.textContent;
+    submitBtn.textContent = 'بنبعت...';
+    try{
+      const res = await fetch(`${API}/password/forgot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      say(data.message || 'لو الإيميل ده مسجل عندنا، هيوصلك عليه لينك إعادة تعيين كلمة المرور.');
+      panel.hidden = true;
+    }catch(err){
+      say('مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.', true);
+    }finally{
+      submitBtn.disabled = false;
+      submitBtn.textContent = label;
+    }
+  });
+})();
 
 document.getElementById('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
