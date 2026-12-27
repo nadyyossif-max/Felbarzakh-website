@@ -66,6 +66,8 @@
   .search-result:last-child{border-bottom:none;}
   .search-result:hover{background:rgba(201,168,118,.07);}
   .search-hint{padding:12px; font-size:.8rem; color:var(--mist2); text-align:center;}
+  .all-members{display:block; margin-top:10px; font-size:.78rem; color:var(--gold-bright); text-decoration:none; text-align:center;}
+  .all-members:hover{color:var(--gold); text-decoration:underline;}
 
   .thread-list{overflow-y:auto; flex:1;}
   .thread-item{display:flex; gap:11px; padding:13px 14px; cursor:pointer; border-bottom:1px solid rgba(201,168,118,.09); align-items:center;}
@@ -225,6 +227,7 @@ function renderShell(){
           <div id="search-wrap" hidden>
             <input class="member-search" id="member-search" type="text" placeholder="اكتب اسم العضو..." autocomplete="off">
             <div id="search-results" style="margin-top:8px;"></div>
+            <a class="all-members" href="/majlis-members">مش لاقيه؟ شوف كل الأعضاء ←</a>
           </div>
         </div>
         <div class="thread-list" id="thread-list">
@@ -295,7 +298,7 @@ async function runSearch(q){
   if(q.length < 2){ box.innerHTML = ''; return; }
   const { ok, data } = await api(`/members?q=${encodeURIComponent(q)}`);
   if(!ok){ box.innerHTML = '<p class="search-hint">مش قادر أدور دلوقتي.</p>'; return; }
-  const members = data.members || [];
+  const members = (data.members || []).filter(m => m.id !== me.id);
   if(!members.length){ box.innerHTML = '<p class="search-hint">مفيش عضو بالاسم ده.</p>'; return; }
   box.innerHTML = members.map(m => `
     <div class="search-result" data-username="${escapeHTML(m.username)}">

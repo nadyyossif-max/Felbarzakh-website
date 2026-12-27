@@ -1,12 +1,24 @@
 // functions/api/community/members.js
-// GET ?q=<part of a username> -> members whose name matches, for the "رسالة
-// جديدة" picker. Signed-in members only: the list is not open to the public,
-// and it never carries anything but a name and an avatar.
+// GET                 -> the members directory, newest accounts first, a page
+//                        at a time (pass ?cursor=<last id> for the next page).
+// GET ?q=<part of name> -> members whose name matches, for the search box and
+//                        the "رسالة جديدة" picker.
+//
+// Signed-in members only: the list is not open to the public, and it never
+// carries anything but a name, an avatar, a join date and how much the member
+// has posted. No email address ever leaves this endpoint.
 import { getSessionUser } from './_lib/crypto.js';
 import { ensureChatSchema, json } from './_lib/chat.js';
 
 const MIN_QUERY = 2;
-const MAX_RESULTS = 10;
+const SEARCH_RESULTS = 20;
+const PAGE_SIZE = 24;
+
+const FIELDS = `
+  u.id, u.username, u.avatar_url, u.created_at,
+  (SELECT COUNT(*) FROM posts p WHERE p.user_id = u.id AND p.is_hidden = 0) AS posts_count,
+  (SELECT COUNT(*) FROM comments c WHERE c.user_id = u.id AND c.is_hidden = 0) AS comments_count
+`;
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -19,17 +31,40 @@ export async function onRequestGet(context) {
 
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 40);
-  if (q.length < MIN_QUERY) return json({ members: [] });
 
-  // LIKE treats % and _ as wildcards; a member typing them is searching for the
-  // literal character, not asking for everyone.
-  const like = `%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+  if (q) {
+    if (q.length < MIN_QUERY) return json({ members: [], next_cursor: null });
+    // LIKE treats % and _ as wildcards; a member typing them is searching for
+    // the literal character, not asking for everyone.
+    const like = `%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+    const { results } = await db.prepare(
+      `SELECT ${FIELDS} FROM users u
+       WHERE u.is_banned = 0 AND u.username LIKE ? ESCAPE '\\'
+       ORDER BY u.username COLLATE NOCASE ASC LIMIT ?`
+    ).bind(like, SEARCH_RESULTS).all();
+    return json({ members: results || [], next_cursor: null });
+  }
+
+  const cursor = parseInt(url.searchParams.get('cursor') || '', 10);
+  const params = [];
+  let where = 'u.is_banned = 0';
+  if (cursor > 0) {
+    where += ' AND u.id < ?';
+    params.push(cursor);
+  }
+  params.push(PAGE_SIZE);
 
   const { results } = await db.prepare(
-    `SELECT id, username, avatar_url FROM users
-     WHERE is_banned = 0 AND id != ? AND username LIKE ? ESCAPE '\\'
-     ORDER BY username COLLATE NOCASE ASC LIMIT ?`
-  ).bind(user.id, like, MAX_RESULTS).all();
+    `SELECT ${FIELDS} FROM users u WHERE ${where} ORDER BY u.id DESC LIMIT ?`
+  ).bind(...params).all();
 
-  return json({ members: results || [] });
+  const members = results || [];
+  const totalRow = await db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_banned = 0').first();
+
+  return json({
+    members,
+    next_cursor: members.length === PAGE_SIZE ? members[members.length - 1].id : null,
+    total: (totalRow && totalRow.c) || 0,
+    me_id: user.id,
+  });
 }
