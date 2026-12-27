@@ -11,8 +11,9 @@ import { randomToken } from './crypto.js';
 //                            (a small Google Apps Script on the owner's account that
 //                            calls MailApp; no OAuth client, nothing that expires)
 //   MAIL_PROVIDER=brevo   -> BREVO_API_KEY (optionally BREVO_SENDER_EMAIL)
-//   MAIL_PROVIDER=stub    -> sends nothing, reports success; for testing the code
-//                            paths before real credentials exist
+//   MAIL_PROVIDER=stub    -> sends nothing, reports success; only honoured when
+//                            ALLOW_STUB=1, so no environment can quietly claim a
+//                            code went out when nothing was sent
 //
 // With no MAIL_PROVIDER, or with the provider's own variables missing,
 // mailConfigured() is false: nothing is attempted, and the site falls back to
@@ -26,7 +27,9 @@ const SENDER_NAME = 'في البرزخ';
 
 export function mailConfigured(env) {
   const provider = String(env.MAIL_PROVIDER || '').trim().toLowerCase();
-  if (provider === 'stub') return 'stub';
+  // A stub reports success without sending anything, so it can never be the
+  // provider unless someone has deliberately allowed it in this environment.
+  if (provider === 'stub') return env.ALLOW_STUB === '1' ? 'stub' : null;
   if (provider === 'gmail') {
     return env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN ? 'gmail' : null;
   }
@@ -80,7 +83,7 @@ export async function sendMail(env, { to, subject, text, html }) {
 async function gmailAccessToken(env) {
   if (TOKEN_CACHE.value && TOKEN_CACHE.expiresAt > Date.now() + 60000) return TOKEN_CACHE.value;
 
-  const res = await fetch('https://oauth2.googleapis.com/token', {
+  const res = await fetchWithTimeout('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -162,7 +165,7 @@ async function sendViaGmail(env, message) {
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 
-  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+  const res = await fetchWithTimeout('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -176,6 +179,23 @@ async function sendViaGmail(env, message) {
   }
 }
 
+/* --------------------------------------------------------------- timeouts */
+
+// A provider that never answers must not hold the request open: without this
+// the await sits there, the caller is cut off, and the failure is never seen by
+// anything that could report it.
+const PROVIDER_TIMEOUT_MS = 8000;
+
+async function fetchWithTimeout(url, options = {}, ms = PROVIDER_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /* ------------------------------------------------------------ apps script */
 
 // The relay is a Google Apps Script web app on the owner's own account, which
@@ -186,7 +206,7 @@ async function sendViaGmail(env, message) {
 async function sendViaAppsScript(env, { to, subject, text, html }) {
   const url = String(env.MAIL_RELAY_URL || '').trim();
   const plain = String(text || '').trim() || stripTags(html || '');
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -213,7 +233,7 @@ async function sendViaAppsScript(env, { to, subject, text, html }) {
 /* ------------------------------------------------------------------ brevo */
 
 async function sendViaBrevo(env, { to, subject, text, html }) {
-  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+  const res = await fetchWithTimeout('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: {
       'api-key': env.BREVO_API_KEY,

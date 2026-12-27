@@ -23,6 +23,17 @@ export async function reportMailFailure(env, db, { userId, username, email, kind
     console.error('could not record mail failure', e && e.message);
   }
 
+  return notifyMailFailure(env, db, { userId, username, email, kind, result });
+}
+
+/* Everything except the row itself. A caller that must not depend on this
+   module's helpers can write the row itself and use this for the bell, the
+   Telegram ping and the owner's copy. Never throws. */
+export async function notifyMailFailure(env, db, { userId, username, email, kind, result }) {
+  const provider = (result && result.provider) || null;
+  const attempts = (result && result.attempts) || 0;
+  const error = (result && (result.error || result.reason)) || 'unknown';
+
   const stamp = new Date().toISOString();
   const message = `فشل إرسال كود ${kind === 'verify' ? 'تأكيد' : 'استعادة'} لـ ${email} — ${provider || 'بدون مزود'} — ${error}`;
 
