@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>تأكيد البريد | مجلس البرزخ</title>
+<meta name="description" content="تأكيد البريد الإلكتروني في مجلس البرزخ.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/images/logo.jpg">
+<link rel="preload" href="/fonts/amiri-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/cairo-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  :root{
+    --black:#050505; --panel:#0e0e0e; --gold:#c9a876; --gold-bright:#e0c496; --gold-dim:#8a734f;
+    --mist2:#b8b3a8; --text:#ece7dc; --danger:#e08a8a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Cairo',sans-serif; min-height:100vh; color:var(--text);
+    background:radial-gradient(ellipse 1100px 640px at 50% -10%, var(--panel) 0%, var(--black) 68%) var(--black);
+    display:flex; flex-direction:column;}
+  h1{font-family:'Amiri',serif; font-weight:700; font-size:2rem; line-height:1.5;}
+
+  nav{display:flex; justify-content:space-between; align-items:center; padding:16px 6vw;
+    border-bottom:1px solid rgba(201,168,118,.15); background:rgba(5,5,5,.92);}
+  nav .brand img{height:34px; width:auto; display:block;}
+  nav a.back{color:var(--gold-bright); text-decoration:none; font-size:.85rem;}
+  nav a.back:hover{color:var(--gold);}
+
+  main{flex:1; display:flex; align-items:center; justify-content:center; padding:48px 6vw 72px;}
+  .card{width:100%; max-width:520px; background:rgba(14,14,14,.9); border:1px solid rgba(201,168,118,.22);
+    border-radius:18px; padding:34px 30px 30px; box-shadow:0 30px 80px rgba(0,0,0,.6);}
+  .eyebrow{display:inline-block; font-size:.72rem; letter-spacing:.18em; color:var(--gold-dim);
+    border:1px solid rgba(201,168,118,.3); border-radius:999px; padding:4px 12px; margin-bottom:16px;}
+  p.lede{color:var(--mist2); font-size:.92rem; line-height:1.9; margin-top:10px;}
+  p.lede strong{color:var(--gold-bright); font-weight:600;}
+
+  form{margin-top:24px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:.82rem; color:var(--mist2); margin-bottom:7px;}
+  #code{width:100%; padding:16px 15px; background:#080808; border:1px solid rgba(201,168,118,.25);
+    border-radius:10px; color:var(--text); font-family:'Cairo',sans-serif; font-size:1.5rem;
+    letter-spacing:12px; text-align:center; direction:ltr;}
+  #code:focus{outline:none; border-color:var(--gold); box-shadow:0 0 0 3px rgba(201,168,118,.12);}
+  button{width:100%; justify-content:center; padding:13px 20px; border:none; border-radius:10px; cursor:pointer;
+    background:var(--gold); color:#111; font-family:'Cairo',sans-serif; font-weight:700; font-size:.95rem;
+    transition:background .2s ease, opacity .2s ease;}
+  button:hover{background:var(--gold-bright);}
+  button[disabled]{opacity:.55; cursor:default;}
+  .ghost{background:transparent; color:var(--gold-bright); border:1px solid rgba(201,168,118,.35); margin-top:12px; font-weight:400;}
+  .ghost:hover{background:rgba(201,168,118,.08);}
+  .msg{margin-top:16px; font-size:.88rem; line-height:1.8; min-height:1px;}
+  .msg.error{color:var(--danger);}
+  .msg.ok{color:var(--gold-bright);}
+  .foot{margin-top:22px; font-size:.82rem; color:var(--mist2); line-height:1.9;}
+  .foot a{color:var(--gold-bright); text-decoration:none;}
+  .hidden{display:none;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand"><img src="/images/logo-sm.webp" alt="في البرزخ" width="34" height="34"></div>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
+</nav>
+
+<main>
+  <div class="card">
+    <span class="eyebrow">مجلس البرزخ</span>
+    <h1 id="page-title">تأكيد البريد</h1>
+    <p class="lede" id="page-lede">بنتأكد من حسابك...</p>
+
+    <form id="verify-form" class="hidden">
+      <div class="field">
+        <label for="code">الكود اللي وصلك على الإيميل</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" pattern="[0-9]{6}" placeholder="000000" required>
+      </div>
+      <button type="submit" id="submit-btn">تأكيد البريد</button>
+      <button type="button" class="ghost" id="resend-btn">مفيش كود؟ ابعت واحد تاني</button>
+      <p class="msg" id="form-msg"></p>
+    </form>
+
+    <p class="foot" id="page-foot"></p>
+  </div>
+</main>
+
+<script>
+(function(){
+  const API = '/api/community';
+  const titleEl = document.getElementById('page-title');
+  const ledeEl = document.getElementById('page-lede');
+  const footEl = document.getElementById('page-foot');
+  const form = document.getElementById('verify-form');
+  const msg = document.getElementById('form-msg');
+  const btn = document.getElementById('submit-btn');
+  const resendBtn = document.getElementById('resend-btn');
+  const codeInput = document.getElementById('code');
+
+  function say(text, kind){
+    msg.className = 'msg' + (kind ? ' ' + kind : '');
+    msg.textContent = text || '';
+  }
+
+  function needLogin(){
+    titleEl.textContent = 'محتاج تسجل دخول';
+    ledeEl.innerHTML = 'الصفحة دي لتأكيد بريدك بعد ما تسجل دخول. سجّل دخول الأول وبعدها ارجع هنا.';
+    form.classList.add('hidden');
+    footEl.innerHTML = '<a href="/majlis">→ تسجيل الدخول من مجلس البرزخ</a>';
+  }
+
+  function already(){
+    titleEl.textContent = 'بريدك متأكد ✓';
+    ledeEl.innerHTML = 'حسابك جاهز، وتقدر تكتب وتعلّق في المجلس عادي.';
+    form.classList.add('hidden');
+    footEl.innerHTML = '<a href="/majlis">→ رجوع لمجلس البرزخ</a>';
+  }
+
+  fetch(API + '/session', { credentials: 'include' })
+    .then(r => r.json())
+    .then(data => {
+      const user = data && data.user;
+      if(!user){ needLogin(); return; }
+      if(user.email_verified){ already(); return; }
+      titleEl.textContent = 'فاضل خطوة واحدة';
+      ledeEl.innerHTML = 'بعتنالك كود 6 أرقام على <strong dir="ltr">' + (user.email || 'بريدك') + '</strong>. ' +
+        'حطه هنا وهيبقى تقدر تكتب وتعلّق في المجلس. الكود صالح ربع ساعة.';
+      form.classList.remove('hidden');
+      codeInput.focus();
+    })
+    .catch(() => needLogin());
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = codeInput.value.replace(/\D/g, '');
+    if(code.length !== 6){ say('الكود 6 أرقام.', 'error'); return; }
+
+    btn.disabled = true;
+    btn.textContent = 'بنأكد...';
+    try{
+      const res = await fetch(API + '/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        say(data.error || 'الكود مش صح، جرّب تاني.', 'error');
+        if(data.expired) resendBtn.textContent = 'ابعت كود جديد';
+        btn.disabled = false;
+        btn.textContent = 'تأكيد البريد';
+        return;
+      }
+      already();
+    }catch(err){
+      say('مش قادرين نوصل للسيرفر، جرّب تاني.', 'error');
+      btn.disabled = false;
+      btn.textContent = 'تأكيد البريد';
+    }
+  });
+
+  resendBtn.addEventListener('click', async () => {
+    resendBtn.disabled = true;
+    const label = resendBtn.textContent;
+    resendBtn.textContent = 'بنبعت...';
+    say('');
+    try{
+      const res = await fetch(API + '/verify-email/resend', { method: 'POST', credentials: 'include' });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        say(data.error || 'مقدرناش نبعت الكود دلوقتي.', 'error');
+      } else {
+        say('بعتنالك كود جديد على بريدك.', 'ok');
+      }
+    }catch(err){
+      say('مش قادرين نوصل للسيرفر، جرّب تاني.', 'error');
+    }finally{
+      resendBtn.disabled = false;
+      resendBtn.textContent = label;
+    }
+  });
+})();
+</script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b7e315442f8e42949cb13397159288f9"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

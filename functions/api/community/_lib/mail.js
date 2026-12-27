@@ -1,21 +1,151 @@
 // functions/api/community/_lib/mail.js
-// The single seam where the site would send email from.
+// The one place the site sends email from. Nothing else in the code knows which
+// provider is in use: callers speak sendMail(env, { to, subject, text, html }).
 //
-// Phase 0 of account recovery deliberately sends nothing: the admin hands the
-// reset link over by hand. When the sending provider is decided, this is the
-// only file that changes — the caller already speaks this shape:
+// Configured entirely from the Cloudflare project's environment variables:
+//   MAIL_PROVIDER=gmail   -> GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN
+//                            (optionally GMAIL_FROM, defaults to nadyyossif@gmail.com)
+//   MAIL_PROVIDER=brevo   -> BREVO_API_KEY (optionally BREVO_SENDER_EMAIL)
+//   MAIL_PROVIDER=stub    -> sends nothing, reports success; for testing the code
+//                            paths before real credentials exist
 //
-//   await sendMail(env, { to, subject, text, html });
-//
-// Configure it with MAIL_PROVIDER plus that provider's own key in the
-// Cloudflare project's environment variables. The provider branches (a Gmail
-// API refresh token, a transactional provider's HTTP API) go here and nowhere
-// else, so the rest of the code never learns which one is in use.
+// With no MAIL_PROVIDER, or with the provider's own variables missing,
+// mailConfigured() is false: nothing is attempted, and the site falls back to
+// the admin handing over a reset link by hand.
+
+const TOKEN_CACHE = { value: null, expiresAt: 0 };
+
+export function mailConfigured(env) {
+  const provider = String(env.MAIL_PROVIDER || '').trim().toLowerCase();
+  if (provider === 'stub') return 'stub';
+  if (provider === 'gmail') {
+    return env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN ? 'gmail' : null;
+  }
+  if (provider === 'brevo') {
+    return env.BREVO_API_KEY ? 'brevo' : null;
+  }
+  return null;
+}
+
+export function senderAddress(env) {
+  return String(env.GMAIL_FROM || env.BREVO_SENDER_EMAIL || 'nadyyossif@gmail.com').trim();
+}
 
 export async function sendMail(env, { to, subject, text, html }) {
-  const provider = String(env.MAIL_PROVIDER || '').trim().toLowerCase();
-  if (!provider) {
-    return { sent: false, reason: 'no-provider' };
+  const provider = mailConfigured(env);
+  if (!provider) return { sent: false, reason: 'not-configured' };
+  if (!to) return { sent: false, reason: 'no-recipient' };
+
+  try {
+    if (provider === 'stub') {
+      console.log('[mail stub] would send to', to, '|', subject);
+      return { sent: true, provider };
+    }
+    if (provider === 'gmail') {
+      await sendViaGmail(env, { to, subject, text, html });
+      return { sent: true, provider };
+    }
+    await sendViaBrevo(env, { to, subject, text, html });
+    return { sent: true, provider };
+  } catch (e) {
+    console.error('sendMail failed', provider, e && e.message);
+    return { sent: false, provider, reason: 'send-failed' };
   }
-  return { sent: false, reason: 'provider-not-wired:' + provider };
+}
+
+/* ------------------------------------------------------------------ gmail */
+
+async function gmailAccessToken(env) {
+  if (TOKEN_CACHE.value && TOKEN_CACHE.expiresAt > Date.now() + 60000) return TOKEN_CACHE.value;
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env.GMAIL_CLIENT_ID,
+      client_secret: env.GMAIL_CLIENT_SECRET,
+      refresh_token: env.GMAIL_REFRESH_TOKEN,
+      grant_type: 'refresh_token',
+    }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    throw new Error(`gmail token ${res.status}: ${detail}`);
+  }
+  const data = await res.json();
+  TOKEN_CACHE.value = data.access_token;
+  TOKEN_CACHE.expiresAt = Date.now() + (data.expires_in || 3500) * 1000;
+  return TOKEN_CACHE.value;
+}
+
+function base64Utf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
+function wrap76(b64) {
+  return b64.replace(/(.{76})/g, '$1\r\n');
+}
+
+// A plain, single-part HTML message: one link or one code, no images, so it
+// reads like a person wrote it and filters have little to dislike.
+function buildMime(env, { to, subject, text, html }) {
+  const from = senderAddress(env);
+  const body = html || `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.9">${String(text || '').replace(/\n/g, '<br>')}</div>`;
+  const headers = [
+    `From: "في البرزخ" <${from}>`,
+    `To: <${to}>`,
+    `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+  ];
+  return `${headers.join('\r\n')}\r\n\r\n${wrap76(base64Utf8(body))}`;
+}
+
+async function sendViaGmail(env, message) {
+  const token = await gmailAccessToken(env);
+  const raw = base64Utf8(buildMime(env, message))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    throw new Error(`gmail send ${res.status}: ${detail}`);
+  }
+}
+
+/* ------------------------------------------------------------------ brevo */
+
+async function sendViaBrevo(env, { to, subject, text, html }) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: {
+      'api-key': env.BREVO_API_KEY,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: 'في البرزخ', email: senderAddress(env) },
+      to: [{ email: to }],
+      subject,
+      textContent: text,
+      htmlContent: html,
+    }),
+  });
+  if (!res.ok) {
+    const detail = (await res.text()).slice(0, 200);
+    throw new Error(`brevo send ${res.status}: ${detail}`);
+  }
 }

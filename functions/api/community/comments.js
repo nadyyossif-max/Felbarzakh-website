@@ -3,7 +3,7 @@
 // POST   { post_id, body, parent_comment_id? } -> create a comment or reply (requires login)
 // PATCH  { comment_id, body }       -> edit own comment (or admin)
 // DELETE { comment_id }             -> delete own comment (requires login)
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { awardPoints, checkAndAwardBadges, notify } from './_lib/gamification.js';
 
 export async function onRequestGet(context) {
@@ -44,6 +44,8 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

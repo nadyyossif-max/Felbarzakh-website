@@ -31,7 +31,7 @@ export async function onRequestPost(context) {
   }
 
   const user = await db.prepare(
-    'SELECT id, username, password_hash, password_salt, avatar_url, bio, is_admin, is_banned FROM users WHERE email = ?'
+    'SELECT id, username, password_hash, password_salt, avatar_url, bio, email, email_verified, is_admin, is_banned FROM users WHERE email = ?'
   ).bind(email).first();
 
   if (!user) {
@@ -60,6 +60,8 @@ export async function onRequestPost(context) {
         username: user.username,
         avatar_url: user.avatar_url,
         bio: user.bio,
+        email: user.email,
+        email_verified: user.email_verified ? 1 : 0,
         is_admin: !!user.is_admin,
       },
     },

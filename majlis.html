@@ -122,6 +122,10 @@
   .auth-help{margin-top:14px; text-align:center; font-size:.85rem;}
   .auth-help a{color:var(--gold-bright); text-decoration:none; border-bottom:1px solid rgba(201,168,118,.35); padding-bottom:2px;}
   .auth-help a:hover{color:var(--gold);}
+  .verify-banner{display:none; margin-bottom:18px; padding:12px 16px; text-align:center;
+    background:rgba(201,168,118,.13); border:1px solid rgba(201,168,118,.32); border-radius:10px; color:var(--gold-bright); font-size:.84rem; line-height:1.8;}
+  .verify-banner.show{display:block;}
+  .verify-banner a{color:var(--gold-bright); font-weight:700; text-decoration:underline;}
   .auth-help-note{margin-top:12px; font-size:.83rem; line-height:1.9; color:var(--mist2); background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.22); border-radius:10px; padding:12px 14px;}
   .auth-help-note[hidden]{display:none;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
@@ -168,6 +172,11 @@
 </div>
 
 <main>
+  <div class="verify-banner" id="verify-banner">
+    بريدك مش متأكد لسه — تقدر تقرا كل حاجة، بس مش هتقدر تكتب أو تعلّق قبل ما تأكده.
+    <a href="/verify">أكّد بريدك من هنا</a>
+  </div>
+
   <div class="majlis-bar">
     <div id="auth-area"></div>
     <button class="btn btn-primary" id="start-discussion-btn">ابدأ نقاشًا</button>
@@ -330,6 +339,9 @@ function renderAuthArea(){
     el.innerHTML = `<button class="btn btn-ghost" id="login-open-btn">تسجيل الدخول / حساب جديد</button>`;
     document.getElementById('login-open-btn').addEventListener('click', () => openAuthModal('login'));
   }
+
+  const banner = document.getElementById('verify-banner');
+  if(banner) banner.classList.toggle('show', !!(currentUser && currentUser.email_verified === 0));
 }
 
 function notifTimeAgo(iso){
@@ -505,6 +517,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     closeAuthModal();
     document.getElementById('register-form').reset();
     if (window.turnstile) window.turnstile.reset(turnstileEl);
+    if(data.verification_required){ location.href = '/verify'; }
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
     if (window.turnstile) window.turnstile.reset(turnstileEl);

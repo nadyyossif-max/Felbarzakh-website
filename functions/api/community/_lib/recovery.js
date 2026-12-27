@@ -1,6 +1,5 @@
 // functions/api/community/_lib/recovery.js
-// Account recovery: one-time tokens for a password reset (and, later, for the
-// email confirmation on signup).
+// Account recovery and email confirmation: one-time tokens and codes.
 //
 // This project has no migration runner — the tables were created in the
 // Cloudflare console — so the schema this needs is created the first time a
@@ -8,12 +7,16 @@
 // per Worker isolate. Running the same DDL by hand in the D1 console is
 // equivalent and harmless.
 //
-// A token is a 32-byte random hex string. Only its SHA-256 hash is stored, so
-// the database never holds anything that can be used to reset a password.
+// Nothing reversible is stored: a link token and a 6-digit code are kept only as
+// SHA-256 hashes, so a copy of the database cannot be used to reset a password.
+// Codes are bound to the user id before hashing, so a code only fits its owner.
 
 import { randomToken } from './crypto.js';
 
 export const RESET_TTL_MINUTES = 60;
+export const CODE_TTL_MINUTES = 15;
+export const CODE_MAX_ATTEMPTS = 5;
+export const RESEND_COOLDOWN_SECONDS = 60;
 
 let schemaReady = null;
 
@@ -32,7 +35,7 @@ async function migrate(db) {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
     kind TEXT NOT NULL,
-    token_hash TEXT NOT NULL UNIQUE,
+    token_hash TEXT UNIQUE,
     code_hash TEXT,
     attempts INTEGER NOT NULL DEFAULT 0,
     expires_at TEXT NOT NULL,
@@ -69,11 +72,13 @@ export async function sha256Hex(value) {
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// One live token per purpose: issuing a new one retires the old ones, so a
+/* ------------------------------------------------------------------ links */
+
+// One live link per purpose: issuing a new one retires the old ones, so a
 // member who asks twice does not leave a working link behind.
 export async function issueToken(db, userId, kind, ttlMinutes) {
   await db.prepare(
-    'UPDATE email_tokens SET used_at = datetime(\'now\') WHERE user_id = ? AND kind = ? AND used_at IS NULL'
+    "UPDATE email_tokens SET used_at = datetime('now') WHERE user_id = ? AND kind = ? AND used_at IS NULL"
   ).bind(userId, kind).run();
 
   const token = randomToken(32);
@@ -100,4 +105,73 @@ export async function findToken(db, token, kind) {
 
 export async function consumeToken(db, id) {
   await db.prepare("UPDATE email_tokens SET used_at = datetime('now') WHERE id = ?").bind(id).run();
+}
+
+/* ------------------------------------------------------------------ codes */
+
+function sixDigits() {
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0] % 1000000).padStart(6, '0');
+}
+
+async function codeHashFor(userId, code) {
+  return sha256Hex(`${userId}:${code}`);
+}
+
+// The signup confirmation code: 6 digits, 15 minutes, 5 tries, one live code.
+export async function issueCode(db, userId, kind, ttlMinutes = CODE_TTL_MINUTES) {
+  await db.prepare(
+    "UPDATE email_tokens SET used_at = datetime('now') WHERE user_id = ? AND kind = ? AND used_at IS NULL"
+  ).bind(userId, kind).run();
+
+  const code = sixDigits();
+  const expiresAt = new Date(Date.now() + ttlMinutes * 60 * 1000).toISOString();
+  await db.prepare(
+    'INSERT INTO email_tokens (user_id, kind, code_hash, expires_at) VALUES (?, ?, ?, ?)'
+  ).bind(userId, kind, await codeHashFor(userId, code), expiresAt).run();
+  return { code, expiresAt };
+}
+
+// Where a code is wrong, the attempt is counted, so a 6-digit code cannot be
+// guessed by brute force inside its 15 minutes.
+export async function checkCode(db, userId, code, kind) {
+  const clean = String(code || '').replace(/\D/g, '');
+  if (clean.length !== 6) return { ok: false, reason: 'format' };
+
+  const row = await db.prepare(
+    `SELECT id, code_hash, attempts, expires_at FROM email_tokens
+     WHERE user_id = ? AND kind = ? AND used_at IS NULL ORDER BY id DESC LIMIT 1`
+  ).bind(userId, kind).first();
+
+  if (!row) return { ok: false, reason: 'none' };
+  if (new Date(row.expires_at) < new Date()) return { ok: false, reason: 'expired' };
+  if (row.attempts >= CODE_MAX_ATTEMPTS) return { ok: false, reason: 'attempts' };
+
+  const expected = await codeHashFor(userId, clean);
+  if (expected !== row.code_hash) {
+    await db.prepare('UPDATE email_tokens SET attempts = attempts + 1 WHERE id = ?').bind(row.id).run();
+    return { ok: false, reason: 'wrong', attemptsLeft: Math.max(0, CODE_MAX_ATTEMPTS - row.attempts - 1) };
+  }
+
+  await consumeToken(db, row.id);
+  return { ok: true };
+}
+
+// Seconds left before another code may be requested, 0 when it is fine now.
+export async function resendWaitSeconds(db, userId, kind) {
+  const row = await db.prepare(
+    `SELECT created_at FROM email_tokens WHERE user_id = ? AND kind = ?
+     ORDER BY id DESC LIMIT 1`
+  ).bind(userId, kind).first();
+  if (!row || !row.created_at) return 0;
+  const created = new Date(row.created_at.replace(' ', 'T') + 'Z');
+  const waited = (Date.now() - created.getTime()) / 1000;
+  return waited >= RESEND_COOLDOWN_SECONDS ? 0 : Math.ceil(RESEND_COOLDOWN_SECONDS - waited);
+}
+
+export async function markVerified(db, userId) {
+  await db.prepare(
+    "UPDATE users SET email_verified = 1, email_verified_at = datetime('now') WHERE id = ?"
+  ).bind(userId).run();
 }

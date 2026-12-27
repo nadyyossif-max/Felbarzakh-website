@@ -270,6 +270,7 @@ function userRowHTML(u){
       <a class="uname" href="/majlis-profile?u=${encodeURIComponent(u.username)}">${escapeHTML(u.username)}</a>
       ${u.is_admin ? '<span class="user-tag">أدمن</span>' : ''}
       ${u.is_banned ? '<span class="user-tag banned">محظور</span>' : ''}
+      ${u.email_verified ? '' : '<span class="user-tag">بريد غير متأكد</span>'}
       <div class="user-meta">
         <span dir="ltr">${escapeHTML(u.email)}</span>
         <span>انضم: ${joined}</span>
@@ -280,6 +281,7 @@ function userRowHTML(u){
     </div>
     ${u.is_admin ? '' : `<button class="btn ${u.is_banned ? '' : 'btn-danger'} user-ban-btn" data-id="${u.id}" data-ban="${u.is_banned ? '0' : '1'}">${u.is_banned ? 'إلغاء الحظر' : 'حظر'}</button>`}
     <button class="btn user-reset-btn" data-id="${u.id}" data-name="${escapeHTML(u.username)}">لينك استعادة</button>
+    <button class="btn user-email-btn" data-id="${u.id}" data-name="${escapeHTML(u.username)}" data-email="${escapeHTML(u.email || '')}">تعديل البريد</button>
     <div class="user-reset-out" id="reset-out-${u.id}" hidden></div>
   </div>`;
 }
@@ -302,6 +304,32 @@ async function loadUsers(){
         if(!confirm(ban ? 'حظر المستخدم ده من مجلس البرزخ؟' : 'إلغاء حظر المستخدم ده؟')) return;
         await setBanned(parseInt(btn.dataset.id, 10), ban);
         loadUsers(); loadStats();
+      });
+    });
+
+    container.querySelectorAll('.user-email-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const current = btn.dataset.email || '';
+        const next = prompt('البريد الإلكتروني الجديد لـ ' + (btn.dataset.name || '') + ' (هيتسجل إنه متأكد):', current);
+        if(next === null) return;
+        const email = next.trim().toLowerCase();
+        if(!email) return;
+        btn.disabled = true;
+        try{
+          const res = await fetch(`${API}/admin/users`, {
+            method: 'PATCH', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: id, email })
+          });
+          const data = await res.json().catch(() => ({}));
+          if(!res.ok){ alert(data.error || 'مقدرناش نحفظ البريد.'); return; }
+          loadUsers();
+        }catch(e){
+          alert('حصل خطأ في الاتصال، جرّب تاني.');
+        }finally{
+          btn.disabled = false;
+        }
       });
     });
 

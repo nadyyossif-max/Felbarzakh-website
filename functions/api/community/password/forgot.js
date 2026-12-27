@@ -1,15 +1,23 @@
 // functions/api/community/password/forgot.js
-// POST { email } -> the same answer whatever the address, so this cannot be
-// used to discover which emails have accounts.
+// POST { email } -> mails a reset link when mail is configured.
 //
-// Phase 0 sends no mail: the answer tells the member to ask the admin, who can
-// hand them a one-time link from the panel. When the provider is decided, the
-// sendMail() call goes in right here and the answer stops mentioning the admin.
-import { sendMail } from '../_lib/mail.js';
+// The answer is identical whether or not the address has an account, and the
+// lookup runs either way, so neither the body nor the timing can be used to
+// discover who is registered.
+//
+// With no mail provider configured nothing is sent and the answer tells the
+// member to ask the admin, who hands over a one-time link from the panel.
+import { ensureRecoverySchema, issueToken, RESET_TTL_MINUTES } from '../_lib/recovery.js';
+import { mailConfigured, sendMail } from '../_lib/mail.js';
+import { resetLinkEmail } from '../_lib/emails.js';
 
-const MESSAGE =
+const ADMIN_MESSAGE =
   'لو نسيت كلمة المرور، كلّم إدارة المجلس وهتبعتلك لينك لإعادة التعيين. ' +
   'اللينك صالح ٦٠ دقيقة وباستخدام واحد بس، وبعد ما تحط كلمة مرور جديدة كل الأجهزة اللي داخلة بحسابك هتخرج.';
+
+const MAIL_MESSAGE =
+  'لو الإيميل ده مسجل عندنا، هيوصلك عليه لينك لإعادة تعيين كلمة المرور خلال دقيقة. ' +
+  'اللينك صالح ٦٠ دقيقة وباستخدام واحد بس. لو مش لاقيه، بص في الـ Spam أو كلّم إدارة المجلس.';
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -22,25 +30,30 @@ export async function onRequestPost(context) {
     /* an empty body is answered the same way: nothing here reveals anything */
   }
   const email = String(body.email || '').trim().toLowerCase();
+  const canMail = !!mailConfigured(env);
 
-  // Do the same lookup whether or not the address exists, so the timing does
-  // not give away which emails are registered either.
   if (email && db) {
-    try {
-      const user = await db.prepare('SELECT id, email FROM users WHERE email = ?').bind(email).first();
-      if (user) {
-        await sendMail(env, {
-          to: user.email,
-          subject: 'إعادة تعيين كلمة المرور | في البرزخ',
-          text: MESSAGE,
-        });
+    const send = (async () => {
+      try {
+        await ensureRecoverySchema(db);
+        const user = await db.prepare('SELECT id, username, email FROM users WHERE email = ?').bind(email).first();
+        if (!user) return;
+        if (!canMail) return;
+
+        const { token } = await issueToken(db, user.id, 'reset', RESET_TTL_MINUTES);
+        const siteUrl = new URL(request.url).origin;
+        const url = `${siteUrl}/reset?token=${encodeURIComponent(token)}`;
+        const message = resetLinkEmail({ username: user.username, url, siteUrl });
+        await sendMail(env, { to: user.email, ...message });
+      } catch (e) {
+        /* never let this endpoint answer differently because something broke */
+        console.error('forgot password failed', e && e.message);
       }
-    } catch (e) {
-      /* never let this endpoint answer differently because something broke */
-    }
+    })();
+    if (context.waitUntil) context.waitUntil(send); else await send;
   }
 
-  return json({ ok: true, message: MESSAGE });
+  return json({ ok: true, message: canMail ? MAIL_MESSAGE : ADMIN_MESSAGE, mail: canMail });
 }
 
 function json(data, status = 200) {

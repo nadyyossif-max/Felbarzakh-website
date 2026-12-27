@@ -1,5 +1,7 @@
 // functions/api/community/_lib/crypto.js
 // Shared helpers: password hashing (PBKDF2 via Web Crypto) and session tokens.
+import { ensureRecoverySchema } from './recovery.js';
+
 const PBKDF2_ITERATIONS = 100000;
 
 function bufToHex(buf) {
@@ -68,8 +70,14 @@ export function readSessionToken(request) {
 export async function getSessionUser(request, db) {
   const token = readSessionToken(request);
   if (!token) return null;
+
+  // The email columns are added by the recovery migration; making sure they are
+  // there first means a session read never fails on a fresh database.
+  await ensureRecoverySchema(db);
+
   const session = await db.prepare(
-    `SELECT s.user_id, s.expires_at, u.username, u.avatar_url, u.bio, u.is_admin, u.is_banned
+    `SELECT s.user_id, s.expires_at, u.username, u.avatar_url, u.bio, u.is_admin, u.is_banned,
+            u.email, u.email_verified
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`
   ).bind(token).first();
@@ -81,6 +89,20 @@ export async function getSessionUser(request, db) {
     username: session.username,
     avatar_url: session.avatar_url,
     bio: session.bio,
+    email: session.email,
+    email_verified: session.email_verified ? 1 : 0,
     is_admin: !!session.is_admin,
   };
+}
+
+/* Writing needs a confirmed email. Reading does not. */
+export function unverifiedResponse(user) {
+  if (!user || user.email_verified) return null;
+  return new Response(
+    JSON.stringify({
+      error: 'لازم تأكد بريدك الأول قبل ما تكتب. افتح /verify وحط الكود اللي وصلك على ميلك.',
+      needs_verification: true,
+    }),
+    { status: 403, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+  );
 }

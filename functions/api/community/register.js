@@ -4,6 +4,9 @@
 // does not touch it, does not share any state with it.
 import { hashPassword, randomToken, sessionCookie } from './_lib/crypto.js';
 import { verifyTurnstile } from './_lib/turnstile.js';
+import { ensureRecoverySchema, issueCode } from './_lib/recovery.js';
+import { mailConfigured, sendMail } from './_lib/mail.js';
+import { verifyCodeEmail } from './_lib/emails.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
 const SESSION_DAYS = 30;
@@ -49,9 +52,15 @@ export async function onRequestPost(context) {
 
   const { hash, salt } = await hashPassword(password);
 
+  // With no mail provider configured there is no way for anyone to confirm an
+  // address, so new accounts start verified and nothing is gated. Once mail is
+  // wired, they start unverified and must enter the code before writing.
+  await ensureRecoverySchema(db);
+  const needsVerification = !!mailConfigured(env);
+
   const result = await db.prepare(
-    'INSERT INTO users (username, email, password_hash, password_salt) VALUES (?, ?, ?, ?)'
-  ).bind(username, email, hash, salt).run();
+    'INSERT INTO users (username, email, password_hash, password_salt, email_verified) VALUES (?, ?, ?, ?, ?)'
+  ).bind(username, email, hash, salt, needsVerification ? 0 : 1).run();
 
   const userId = result.meta.last_row_id;
   const token = randomToken();
@@ -61,15 +70,44 @@ export async function onRequestPost(context) {
     'INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)'
   ).bind(token, userId, expiresAt).run();
 
+  // The confirmation code goes out after the response; a slow mail provider
+  // must not slow down signup, and a failed send must not break it.
+  if (needsVerification) {
+    const mail = sendVerificationCode(env, db, userId, username, email);
+    if (context.waitUntil) context.waitUntil(mail); else await mail;
+  }
+
   // Tell the admin(s) about the new account. Never blocks or breaks registration.
   const alertPromise = alertAdmins(env, db, username);
   if (context.waitUntil) context.waitUntil(alertPromise); else await alertPromise;
 
   return json(
-    { user: { id: userId, username, avatar_url: null, bio: null, is_admin: false } },
+    {
+      user: {
+        id: userId,
+        username,
+        avatar_url: null,
+        bio: null,
+        email,
+        email_verified: needsVerification ? 0 : 1,
+        is_admin: false,
+      },
+      verification_required: needsVerification,
+    },
     201,
     { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) }
   );
+}
+
+async function sendVerificationCode(env, db, userId, username, email) {
+  try {
+    const { code } = await issueCode(db, userId, 'verify');
+    const url = new URL(env.SITE_URL || 'https://felbarzakh-website.pages.dev');
+    const message = verifyCodeEmail({ username, code, siteUrl: url.origin });
+    await sendMail(env, { to: email, ...message });
+  } catch (e) {
+    console.error('verification code send failed', e && e.message);
+  }
 }
 
 // In-app bell notification for every admin + optional Telegram message
