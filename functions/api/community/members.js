@@ -3,6 +3,8 @@
 //                        at a time (pass ?cursor=<last id> for the next page).
 // GET ?q=<part of name> -> members whose name matches, for the search box and
 //                        the "رسالة جديدة" picker.
+// GET ?online=1        -> only the members who are here right now, for the
+//                        «الأونلاين دلوقتي» tab. Works with ?q= too.
 //
 // Signed-in members only: the list is not open to the public, and it never
 // carries anything but a name, an avatar, a join date and how much the member
@@ -34,27 +36,37 @@ export async function onRequestGet(context) {
 
   const url = new URL(request.url);
   const q = (url.searchParams.get('q') || '').trim().slice(0, 40);
+  const onlineOnly = url.searchParams.get('online') === '1';
+  const onlineWhere = onlineOnly ? ` AND ${onlineFlagSQL('u.id')}` : '';
+
+  // Both tab counts ride on every reply, so the tabs never show a number that
+  // belongs to the other tab.
+  const allTotalRow = await db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_banned = 0').first();
+  const allTotal = (allTotalRow && allTotalRow.c) || 0;
 
   if (q) {
-    if (q.length < MIN_QUERY) return json({ members: [], next_cursor: null });
+    if (q.length < MIN_QUERY) {
+      return json({ members: [], next_cursor: null, all_total: allTotal, online_count: await onlineCount(db) });
+    }
     // LIKE treats % and _ as wildcards; a member typing them is searching for
     // the literal character, not asking for everyone.
     const like = `%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
     const { results } = await db.prepare(
       `SELECT ${FIELDS} FROM users u
-       WHERE u.is_banned = 0 AND u.username LIKE ? ESCAPE '\\'
+       WHERE u.is_banned = 0${onlineWhere} AND u.username LIKE ? ESCAPE '\\'
        ORDER BY u.username COLLATE NOCASE ASC LIMIT ?`
     ).bind(like, SEARCH_RESULTS).all();
     return json({
       members: (results || []).map((m) => ({ ...m, online: !!m.online })),
       next_cursor: null,
+      all_total: allTotal,
       online_count: await onlineCount(db),
     });
   }
 
   const cursor = parseInt(url.searchParams.get('cursor') || '', 10);
   const params = [];
-  let where = 'u.is_banned = 0';
+  let where = 'u.is_banned = 0' + onlineWhere;
   if (cursor > 0) {
     where += ' AND u.id < ?';
     params.push(cursor);
@@ -66,12 +78,15 @@ export async function onRequestGet(context) {
   ).bind(...params).all();
 
   const members = (results || []).map((m) => ({ ...m, online: !!m.online }));
-  const totalRow = await db.prepare('SELECT COUNT(*) AS c FROM users WHERE is_banned = 0').first();
+  const totalRow = await db.prepare(
+    `SELECT COUNT(*) AS c FROM users u WHERE u.is_banned = 0${onlineWhere}`
+  ).first();
 
   return json({
     members,
     next_cursor: members.length === PAGE_SIZE ? members[members.length - 1].id : null,
     total: (totalRow && totalRow.c) || 0,
+    all_total: allTotal,
     online_count: await onlineCount(db),
     me_id: user.id,
   });
