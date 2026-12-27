@@ -2,10 +2,14 @@
 // Rooms: any member can open one, any member can walk into any of them.
 //
 // A room is a name, a short description and whoever opened it. The messages
-// inside belong to the room. The member who opened a room can rename it, edit
-// its description or close it; whoever runs the site can close any room. Inside
-// a room a member may remove their own lines, and the site owner may remove any
-// line.
+// inside belong to the room.
+//
+// Opening a room gives no authority over anyone in it. The member who opened it
+// may rename it, re-describe it, and close it to new lines or reopen it. Closing
+// only stops new writing: the room stays listed, every line stays where it is,
+// and nothing is lost. Removing a room altogether is the site owner's alone, and
+// so is removing another member's line. A member may always remove their own
+// line. Nobody can remove anyone from a room, silence them or keep them out.
 //
 // Same pattern as the other tables in this project: no migration runner, so the
 // tables are created the first time a request asks for them. Idempotent, once
@@ -29,8 +33,17 @@ async function migrate(db) {
     name TEXT NOT NULL,
     description TEXT,
     created_by INTEGER NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    closed_at TEXT
   )`).run();
+  // The first version of this table had no closed_at; adding it here keeps a
+  // database that already has the table in step, the same way the recovery work
+  // added columns to users.
+  try {
+    await db.prepare('ALTER TABLE rooms ADD COLUMN closed_at TEXT').run();
+  } catch (e) {
+    /* column already there */
+  }
   await db.prepare('CREATE INDEX IF NOT EXISTS idx_rooms_created_by ON rooms(created_by)').run();
   await db.prepare(`CREATE TABLE IF NOT EXISTS room_messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -105,7 +118,8 @@ export async function findRoom(db, id) {
   const roomId = parseInt(id, 10);
   if (!roomId) return null;
   return db.prepare(
-    `SELECT r.id, r.name, r.description, r.created_by, r.created_at, u.username AS creator_username
+    `SELECT r.id, r.name, r.description, r.created_by, r.created_at, r.closed_at,
+            u.username AS creator_username
      FROM rooms r JOIN users u ON u.id = r.created_by
      WHERE r.id = ?`
   ).bind(roomId).first();
@@ -120,7 +134,13 @@ export function shapeRoom(room, me) {
     created_by: room.created_by,
     creator_username: room.creator_username,
     is_owner: room.created_by === me.id,
-    can_delete: room.created_by === me.id || !!me.is_admin,
+    closed: !!room.closed_at,
+    closed_at: room.closed_at || null,
+    // Closing and reopening are the room opener's, and reach no one else.
+    // Removing a room is the site owner's alone; opening one grants no power
+    // over the other members in it.
+    can_close: room.created_by === me.id,
+    can_delete: !!me.is_admin,
     can_edit: room.created_by === me.id,
   };
 }

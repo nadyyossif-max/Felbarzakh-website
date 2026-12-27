@@ -4,9 +4,12 @@
 // GET    ?before=<message id>  -> the room and the newest page of messages,
 //         ?after=<message id>  -> only what arrived since, for the poll.
 // POST   { body }              -> says something in the room.
-// PATCH  { name, description } -> renames the room (whoever opened it).
-// DELETE                       -> closes the room (whoever opened it, or the
-//                                 site owner), taking its messages with it.
+// PATCH  { name, description, closed } -> the room opener's controls: rename,
+//         re-describe, and close to new lines or reopen. Closing only stops new
+//         writing; every line stays, and the room stays listed.
+// DELETE                       -> removes the room, taking its messages with it.
+//                                 Only the site owner may do this: opening a
+//                                 room gives no power over the people in it.
 import { getSessionUser, unverifiedResponse } from '../_lib/crypto.js';
 import { json } from '../_lib/chat.js';
 import {
@@ -79,6 +82,9 @@ export async function onRequestPost(context) {
 
   const room = await findRoom(db, params.id);
   if (!room) return json({ error: 'الغرفة مش موجودة.' }, 404);
+  if (room.closed_at) {
+    return json({ error: 'الغرفة مقفولة ومش بتقبل رسايل جديدة. اللي فتحها يقدر يفتحها تاني.' }, 403);
+  }
 
   const message = cleanMessage(payload.body);
   if (message.error) return json({ error: message.error }, message.status);
@@ -130,8 +136,13 @@ export async function onRequestPatch(context) {
     return json({ error: 'فيه غرفة بالاسم ده بالفعل — اختار اسم تاني.' }, 409);
   }
 
-  await db.prepare('UPDATE rooms SET name = ?, description = ? WHERE id = ?')
-    .bind(name.name, description.description, room.id).run();
+  // Closing is a door, not a delete: the room, its name and every line stay.
+  let closedAt = room.closed_at || null;
+  if (payload.closed === true) closedAt = closedAt || new Date().toISOString();
+  else if (payload.closed === false) closedAt = null;
+
+  await db.prepare('UPDATE rooms SET name = ?, description = ?, closed_at = ? WHERE id = ?')
+    .bind(name.name, description.description, closedAt, room.id).run();
 
   const updated = await findRoom(db, room.id);
   return json({ room: shapeRoom(updated, user) });
@@ -149,8 +160,8 @@ export async function onRequestDelete(context) {
   const room = await findRoom(db, params.id);
   if (!room) return json({ error: 'الغرفة مش موجودة.' }, 404);
 
-  if (room.created_by !== user.id && !user.is_admin) {
-    return json({ error: 'مش ممكن تقفل غرفة مش بتاعتك.' }, 403);
+  if (!user.is_admin) {
+    return json({ error: 'قفل الغرف مسؤولية صاحب الموقع بس.' }, 403);
   }
 
   await db.prepare('DELETE FROM room_messages WHERE room_id = ?').bind(room.id).run();

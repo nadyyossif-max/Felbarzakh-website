@@ -75,6 +75,11 @@
   .room-composer textarea{flex:1; min-height:44px; max-height:130px; resize:none; padding:11px 14px; font-family:'Cairo'; font-size:.9rem; line-height:1.7; background:var(--black); border:1px solid rgba(201,168,118,.3); border-radius:2px; color:var(--text);}
   .room-composer textarea:focus{outline:none; border-color:var(--gold);}
   .composer-note{font-size:.72rem; color:var(--mist2); padding:0 14px 10px;}
+  .room-composer[hidden], .composer-note[hidden]{display:none;}
+  .closed-note{border-top:1px solid rgba(201,168,118,.15); padding:16px; text-align:center; color:var(--mist2); font-size:.84rem; line-height:1.9;}
+  .closed-note .btn{margin-top:10px;}
+  .closed-note[hidden]{display:none;}
+  .closed-chip{display:inline-flex; align-items:center; padding:2px 10px; border:1px solid rgba(201,168,118,.35); border-radius:12px; font-size:.68rem; color:var(--mist2); margin-inline-start:8px; vertical-align:middle;}
   .form-error{color:#e07a7a; font-size:.82rem; padding:0 14px 10px; display:none;}
   .form-error.show{display:block;}
 
@@ -242,19 +247,29 @@ function renderHead(){
   const actions = [];
   actions.push(`<a class="btn btn-ghost btn-small" href="/majlis-rooms">كل الغرف</a>`);
   if(room.can_edit) actions.push(`<button class="btn btn-ghost btn-small" id="edit-open">تعديل الغرفة</button>`);
-  if(room.can_delete) actions.push(`<button class="btn btn-danger btn-small" id="delete-room">قفل الغرفة</button>`);
+  // closing stops new lines and nothing else, and the same hand reopens it
+  if(room.can_close) actions.push(room.closed
+    ? `<button class="btn btn-ghost btn-small" id="reopen-room">إعادة فتح الغرفة</button>`
+    : `<button class="btn btn-ghost btn-small" id="close-room">قفل الغرفة</button>`);
+  // only the site owner gets this; opening a room does not give it
+  if(room.can_delete) actions.push(`<button class="btn btn-danger btn-small" id="delete-room">حذف الغرفة</button>`);
 
   head.innerHTML = `
     <div class="threshold"><span>غرفة</span></div>
-    <h1>${escapeHTML(room.name)}</h1>
+    <h1>${escapeHTML(room.name)}${room.closed ? '<span class="closed-chip">مقفولة</span>' : ''}</h1>
     ${room.description ? `<p class="room-desc">${escapeHTML(room.description)}</p>` : ''}
     <p class="room-line">فتحها <a class="msg-name" href="/majlis-profile?u=${encodeURIComponent(room.creator_username)}">${escapeHTML(room.creator_username)}</a> · ${timeAgo(room.created_at)}</p>
     <div class="head-actions">${actions.join('')}</div>`;
 
   const editBtn = document.getElementById('edit-open');
   if(editBtn) editBtn.addEventListener('click', openEdit);
+  const closeBtn = document.getElementById('close-room');
+  if(closeBtn) closeBtn.addEventListener('click', () => setClosed(true));
+  const reopenBtn = document.getElementById('reopen-room');
+  if(reopenBtn) reopenBtn.addEventListener('click', () => setClosed(false));
   const delBtn = document.getElementById('delete-room');
   if(delBtn) delBtn.addEventListener('click', deleteRoom);
+  renderRoomState();
 }
 
 function renderShell(){
@@ -273,6 +288,7 @@ function renderShell(){
         <button class="btn btn-primary" id="room-send">إرسال</button>
       </div>
       <p class="composer-note">Enter يبعت، و Shift+Enter سطر جديد.</p>
+      <div class="closed-note" id="closed-note" hidden></div>
     </div>`;
 
   document.getElementById('room-send').addEventListener('click', sendMessage);
@@ -289,6 +305,44 @@ function renderShell(){
     const btn = e.target.closest('.msg-del');
     if(btn) deleteMessage(parseInt(btn.dataset.id, 10));
   });
+  renderHead();
+}
+
+function renderRoomState(){
+  const composer = document.querySelector('.room-composer');
+  const note = document.querySelector('.composer-note');
+  const closedNote = document.getElementById('closed-note');
+  if(!composer || !closedNote) return;
+
+  if(room.closed){
+    composer.setAttribute('hidden', '');
+    note.setAttribute('hidden', '');
+    closedNote.removeAttribute('hidden');
+    closedNote.innerHTML = 'الغرفة مقفولة — مش بتقبل رسايل جديدة، وكل الكلام اللي فيها زي ما هو.'
+      + (room.can_close ? '<br><button class="btn btn-ghost btn-small" id="reopen-inline">إعادة فتح الغرفة</button>' : '');
+    const inline = document.getElementById('reopen-inline');
+    if(inline) inline.addEventListener('click', () => setClosed(false));
+  } else {
+    composer.removeAttribute('hidden');
+    note.removeAttribute('hidden');
+    closedNote.setAttribute('hidden', '');
+    closedNote.innerHTML = '';
+  }
+}
+
+async function setClosed(closed){
+  const btn = document.getElementById(closed ? 'close-room' : 'reopen-room')
+    || document.getElementById('reopen-inline');
+  if(btn) btn.disabled = true;
+  const { ok, data } = await api(`/rooms/${roomId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ closed }),
+  });
+  if(btn) btn.disabled = false;
+  if(!ok){ showError(data.error || 'مش قادر أغيّر حالة الغرفة.'); return; }
+  hideError();
+  room = data.room;
   renderHead();
 }
 
@@ -467,9 +521,9 @@ async function submitEdit(e){
 }
 
 async function deleteRoom(){
-  if(!window.confirm('تقفل الغرفة دي؟ كل الرسايل اللي فيها هتتمسح ومش هترجع.')) return;
+  if(!window.confirm('تحذف الغرفة دي؟ كل الرسايل اللي فيها هتتمسح ومش هترجع.')) return;
   const { ok, data } = await api(`/rooms/${roomId}`, { method: 'DELETE' });
-  if(!ok){ showError(data.error || 'مش قادر أقفل الغرفة.'); return; }
+  if(!ok){ showError(data.error || 'مش قادر أحذف الغرفة.'); return; }
   window.location.href = '/majlis-rooms';
 }
 

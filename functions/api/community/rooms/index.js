@@ -30,7 +30,7 @@ export async function onRequestGet(context) {
   params.push(LIST_LIMIT);
 
   const { results } = await db.prepare(
-    `SELECT r.id, r.name, r.description, r.created_by, r.created_at,
+    `SELECT r.id, r.name, r.description, r.created_by, r.created_at, r.closed_at,
             u.username AS creator_username,
             (SELECT COUNT(*) FROM room_messages m WHERE m.room_id = r.id) AS message_count,
             (SELECT COUNT(DISTINCT m.user_id) FROM room_messages m WHERE m.room_id = r.id) AS poster_count,
@@ -88,7 +88,8 @@ export async function onRequestPost(context) {
   ).bind(name.name, description.description, user.id).run();
 
   const room = await db.prepare(
-    `SELECT r.id, r.name, r.description, r.created_by, r.created_at, u.username AS creator_username
+    `SELECT r.id, r.name, r.description, r.created_by, r.created_at, r.closed_at,
+            u.username AS creator_username
      FROM rooms r JOIN users u ON u.id = r.created_by WHERE r.id = ?`
   ).bind(result.meta.last_row_id).first();
 

@@ -56,6 +56,7 @@
   .room-card{display:block; background:var(--black); padding:18px 20px; text-decoration:none; color:inherit; transition:background .25s;}
   .room-card:hover{background:var(--panel);}
   .room-card h3{font-size:1.08rem; color:var(--gold-bright); margin-bottom:6px; line-height:1.5;}
+  .closed-chip{display:inline-flex; align-items:center; padding:1px 9px; border:1px solid rgba(201,168,118,.3); border-radius:11px; font-size:.64rem; color:var(--mist2); margin-inline-start:8px; vertical-align:middle; font-family:'Cairo'; font-weight:400;}
   .room-card .room-desc{color:var(--mist2); font-size:.86rem; line-height:1.8; margin-bottom:10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
   .room-meta{display:flex; flex-wrap:wrap; gap:8px 16px; color:var(--mist2); font-size:.74rem;}
   .room-meta .sep{opacity:.45;}
@@ -191,7 +192,7 @@ function roomCardHTML(r){
   bits.push(arabicCount(r.message_count, { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسائل', many: 'رسالة' }));
   bits.push(r.last_message_at ? `آخر كلام ${timeAgo(r.last_message_at)}` : `اتفتحت ${timeAgo(r.created_at)}`);
   return `<a class="room-card" href="/majlis-room?id=${r.id}">
-    <h3>${escapeHTML(r.name)}</h3>
+    <h3>${escapeHTML(r.name)}${r.closed ? '<span class="closed-chip">مقفولة</span>' : ''}</h3>
     ${r.description ? `<div class="room-desc">${escapeHTML(r.description)}</div>` : ''}
     <div class="room-meta">${bits.map(b => `<span>${b}</span>`).join('<span class="sep">·</span>')}</div>
   </a>`;
