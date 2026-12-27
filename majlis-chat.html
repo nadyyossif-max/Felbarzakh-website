@@ -38,6 +38,7 @@
   .threshold span{font-size:.7rem; letter-spacing:3px; color:var(--gold-dim);}
   .page-head h1{font-size:1.9rem; margin-bottom:10px;}
   .page-head p{color:var(--mist2); line-height:1.9; max-width:560px;}
+  .page-links{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
   .alert-toggle{display:inline-flex; align-items:center; gap:8px; margin-top:14px; font-size:.82rem;
     color:var(--mist2); cursor:pointer; user-select:none;}
   .alert-toggle input{accent-color:var(--gold); width:15px; height:15px; cursor:pointer;}
@@ -219,6 +220,10 @@ function renderShell(){
       <div class="threshold"><span>خاص</span></div>
       <h1>الرسائل</h1>
       <p>رسائل خاصة بينك وبين أي عضو في مجلس البرزخ. مفيش حد تالت يقدر يقراها.</p>
+      <div class="page-links">
+        <a class="btn btn-ghost btn-small" href="/majlis-rooms">الغرف</a>
+        <a class="btn btn-ghost btn-small" href="/majlis-members">الأعضاء</a>
+      </div>
       <label class="alert-toggle" id="alert-toggle-wrap" hidden>
         <input type="checkbox" id="alert-toggle">
         <span>ابعتلي إيميل لما حد يبعتلي رسالة</span>

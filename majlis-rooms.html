@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>غرف المجلس | مجلس البرزخ</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/images/logo.jpg">
+<meta property="og:title" content="غرف المجلس | مجلس البرزخ">
+<meta property="og:description" content="غرف مفتوحة لكل أعضاء مجلس البرزخ — افتح غرفة أو ادخل واحدة.">
+<meta property="og:image" content="https://felbarzakh-website.pages.dev/images/logo.jpg">
+<meta property="og:url" content="https://felbarzakh-website.pages.dev/majlis-rooms">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --black:#050505; --panel:#0e0e0e; --gold:#c9a876; --gold-bright:#e0c496; --gold-dim:#8a734f;
+    --wine:#6e2635; --mist:#a3a0987d; --mist2:#b8b3a8; --text:#ece7dc;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{font-family:'Cairo',sans-serif; background:radial-gradient(ellipse 1100px 640px at 50% -10%, var(--panel) 0%, var(--black) 68%) var(--black); color:var(--text); overflow-x:hidden; position:relative;}
+  body::before{content:""; position:fixed; inset:0; z-index:1; pointer-events:none; opacity:.045; mix-blend-mode:overlay; background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");}
+  h1,h2,h3{font-family:'Amiri',serif; font-weight:700;}
+
+  nav{position:fixed; top:0; right:0; left:0; z-index:100; display:flex; justify-content:space-between; align-items:center; padding:16px 6vw; background:rgba(5,5,5,.92); border-bottom:1px solid rgba(201,168,118,.15);}
+  nav .brand{display:flex; align-items:center; gap:10px;}
+  nav .brand img{height:34px; width:auto; display:block;}
+  nav a.back{color:var(--gold-bright); text-decoration:none; font-size:.85rem;}
+  nav a.back:hover{color:var(--gold);}
+
+  main{max-width:820px; margin:0 auto; padding:126px 6vw 80px; position:relative; z-index:2;}
+  .page-head{margin-bottom:20px;}
+  .threshold{display:flex; align-items:center; gap:16px; width:100%; margin-bottom:16px;}
+  .threshold::before, .threshold::after{content:""; height:1px; flex:1; background:var(--gold-dim); opacity:.4;}
+  .threshold span{font-size:.7rem; letter-spacing:3px; color:var(--gold-dim);}
+  .page-head h1{font-size:1.9rem; margin-bottom:10px;}
+  .page-head p{color:var(--mist2); line-height:1.9; max-width:580px;}
+
+  .btn{display:inline-flex; align-items:center; gap:8px; padding:10px 20px; border-radius:2px; border:none; cursor:pointer; font-family:'Cairo'; font-size:.85rem; transition:opacity .3s; text-decoration:none;}
+  .btn-primary{background:var(--gold); color:#111; font-weight:700;}
+  .btn-primary:hover{opacity:.9;}
+  .btn-ghost{background:transparent; color:var(--gold-bright); border:1px solid rgba(201,168,118,.35);}
+  .btn-ghost:hover{border-color:var(--gold);}
+  .btn-small{padding:8px 15px; font-size:.79rem;}
+
+  .rooms-tools{display:flex; flex-wrap:wrap; gap:10px; margin:24px 0 16px; align-items:center;}
+  .search-field{flex:1; min-width:190px;}
+  .search-field input{width:100%; padding:11px 14px; font-family:'Cairo'; font-size:.88rem; background:var(--black); border:1px solid rgba(201,168,118,.3); border-radius:2px; color:var(--text);}
+  .search-field input:focus{outline:none; border-color:var(--gold);}
+  .count-line{color:var(--mist2); font-size:.8rem; margin-bottom:14px;}
+
+  .room-list{display:flex; flex-direction:column; gap:1px; background:rgba(201,168,118,.16); border:1px solid rgba(201,168,118,.18); border-radius:4px; overflow:hidden;}
+  .room-card{display:block; background:var(--black); padding:18px 20px; text-decoration:none; color:inherit; transition:background .25s;}
+  .room-card:hover{background:var(--panel);}
+  .room-card h3{font-size:1.08rem; color:var(--gold-bright); margin-bottom:6px; line-height:1.5;}
+  .room-card .room-desc{color:var(--mist2); font-size:.86rem; line-height:1.8; margin-bottom:10px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  .room-meta{display:flex; flex-wrap:wrap; gap:8px 16px; color:var(--mist2); font-size:.74rem;}
+  .room-meta .sep{opacity:.45;}
+
+  .empty-state{text-align:center; padding:46px 20px; color:var(--mist2); line-height:1.9;}
+
+  /* modal */
+  .modal{position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; padding:20px;}
+  .modal.open{display:flex;}
+  .modal-overlay{position:absolute; inset:0; background:rgba(0,0,0,.75);}
+  .modal-box{position:relative; background:var(--panel); border:1px solid rgba(201,168,118,.4); border-radius:4px; padding:34px; max-width:520px; width:100%; max-height:86vh; overflow-y:auto; z-index:1;}
+  .modal-close{position:absolute; top:14px; left:14px; background:transparent; border:1px solid rgba(201,168,118,.3); color:var(--mist2); width:30px; height:30px; border-radius:50%; cursor:pointer; font-size:.85rem;}
+  .modal-close:hover{border-color:var(--gold); color:var(--gold-bright);}
+  .modal-box h2{font-size:1.35rem; color:var(--gold-bright); margin-bottom:20px;}
+  .field{margin-bottom:16px;}
+  .field label{display:block; font-size:.8rem; color:var(--mist2); margin-bottom:7px;}
+  .field input, .field textarea{width:100%; padding:11px 14px; font-family:'Cairo'; font-size:.9rem; background:var(--black); border:1px solid rgba(201,168,118,.3); border-radius:2px; color:var(--text);}
+  .field input:focus, .field textarea:focus{outline:none; border-color:var(--gold);}
+  .field textarea{min-height:80px; resize:vertical; line-height:1.7;}
+  .field .hint{font-size:.72rem; color:var(--mist2); margin-top:6px;}
+  .form-error{color:#e07a7a; font-size:.83rem; margin-bottom:12px; display:none;}
+  .form-error.show{display:block;}
+
+  footer{text-align:center; padding:36px 6vw; color:var(--mist2); font-size:.78rem; border-top:1px solid rgba(201,168,118,.15); position:relative; z-index:2;}
+  footer img{height:20px; vertical-align:middle; margin-left:8px; opacity:.8;}
+
+  @media (max-width:760px){
+    nav{padding:16px 5vw;}
+    main{padding:118px 5vw 60px;}
+    .page-head h1{font-size:1.6rem;}
+    .room-card{padding:15px 16px;}
+    .room-card h3{font-size:1rem;}
+    .rooms-tools .btn{width:100%; justify-content:center;}
+    .modal-box{padding:26px 20px;}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
+  <a href="/majlis" class="back">→ مجلس البرزخ</a>
+</nav>
+
+<main id="main-content">
+  <p class="empty-state" id="loading-msg">جاري التحميل...</p>
+</main>
+
+<div id="create-modal" class="modal">
+  <div class="modal-overlay"></div>
+  <div class="modal-box">
+    <button class="modal-close" id="create-close">✕</button>
+    <h2>اعمل غرفة جديدة</h2>
+    <p class="form-error" id="create-error"></p>
+    <form id="create-form">
+      <div class="field">
+        <label for="room-name">اسم الغرفة</label>
+        <input type="text" id="room-name" required minlength="3" maxlength="60" placeholder="مثال: حلقة الأسبوع">
+      </div>
+      <div class="field">
+        <label for="room-desc">وصف قصير</label>
+        <textarea id="room-desc" maxlength="200" placeholder="الغرفة دي عن إيه؟"></textarea>
+        <p class="hint">الوصف اختياري، وأي حد من الأعضاء يقدر يدخل الغرفة ويكتب فيها.</p>
+      </div>
+      <button type="submit" class="btn btn-primary" id="create-submit" style="width:100%; justify-content:center;">افتح الغرفة</button>
+    </form>
+  </div>
+</div>
+
+<footer>
+  <img src="/images/logo.jpg" alt="">
+  © <span id="year"></span> في البرزخ — جميع الأفكار محفوظة لصاحبها
+  <div style="margin-top:14px; display:flex; gap:22px; justify-content:center; font-size:.76rem;">
+    <a href="/privacy" style="color:inherit; text-decoration:none;">سياسة الخصوصية</a>
+    <a href="/terms" style="color:inherit; text-decoration:none;">شروط الاستخدام</a>
+  </div>
+</footer>
+
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
+const API = '/api/community';
+
+let me = null;
+let rooms = [];
+let query = '';
+
+function escapeHTML(str){
+  const div = document.createElement('div');
+  div.textContent = str == null ? '' : String(str);
+  return div.innerHTML;
+}
+
+function parseDate(iso){
+  if(!iso) return new Date();
+  return new Date(String(iso).endsWith('Z') ? iso : iso + 'Z');
+}
+
+// Arabic counts change shape with the number: one, two, a few (3-10), many.
+function arabicCount(n, forms){
+  const c = Number(n) || 0;
+  if(c === 0) return forms.zero;
+  if(c === 1) return forms.one;
+  if(c === 2) return forms.two;
+  if(c <= 10) return `${c} ${forms.few}`;
+  return `${c} ${forms.many}`;
+}
+
+function timeAgo(iso){
+  const diffMs = Date.now() - parseDate(iso).getTime();
+  const mins = Math.floor(diffMs / 60000);
+  if(mins < 1) return 'الآن';
+  if(mins < 60) return 'منذ ' + arabicCount(mins, { zero: 'دقيقة', one: 'دقيقة', two: 'دقيقتين', few: 'دقايق', many: 'دقيقة' });
+  const hours = Math.floor(mins / 60);
+  if(hours < 24) return 'منذ ' + arabicCount(hours, { zero: 'ساعة', one: 'ساعة', two: 'ساعتين', few: 'ساعات', many: 'ساعة' });
+  const days = Math.floor(hours / 24);
+  if(days < 30) return 'منذ ' + arabicCount(days, { zero: 'يوم', one: 'يوم', two: 'يومين', few: 'أيام', many: 'يوم' });
+  const months = Math.floor(days / 30);
+  if(months < 12) return 'منذ ' + arabicCount(months, { zero: 'شهر', one: 'شهر', two: 'شهرين', few: 'شهور', many: 'شهر' });
+  return 'منذ ' + arabicCount(Math.floor(months / 12), { zero: 'سنة', one: 'سنة', two: 'سنتين', few: 'سنين', many: 'سنة' });
+}
+
+async function api(path, options){
+  const res = await fetch(`${API}${path}`, Object.assign({ credentials: 'include' }, options || {}));
+  let data = {};
+  try { data = await res.json(); } catch(e){}
+  return { ok: res.ok, status: res.status, data };
+}
+
+function roomCardHTML(r){
+  const bits = [];
+  bits.push(`فتحها ${escapeHTML(r.creator_username)}`);
+  bits.push(arabicCount(r.poster_count, { zero: 'لسه محدش كتب', one: 'عضو واحد كتب فيها', two: 'عضوين كتبوا فيها', few: 'أعضاء كتبوا فيها', many: 'عضو كتبوا فيها' }));
+  bits.push(arabicCount(r.message_count, { zero: 'مفيش رسايل', one: 'رسالة واحدة', two: 'رسالتين', few: 'رسائل', many: 'رسالة' }));
+  bits.push(r.last_message_at ? `آخر كلام ${timeAgo(r.last_message_at)}` : `اتفتحت ${timeAgo(r.created_at)}`);
+  return `<a class="room-card" href="/majlis-room?id=${r.id}">
+    <h3>${escapeHTML(r.name)}</h3>
+    ${r.description ? `<div class="room-desc">${escapeHTML(r.description)}</div>` : ''}
+    <div class="room-meta">${bits.map(b => `<span>${b}</span>`).join('<span class="sep">·</span>')}</div>
+  </a>`;
+}
+
+function renderRooms(){
+  const list = document.getElementById('room-list');
+  const countEl = document.getElementById('count-line');
+  if(!list) return;
+
+  const q = query.trim();
+  const shown = q
+    ? rooms.filter(r => r.name.toLowerCase().indexOf(q.toLowerCase()) !== -1 || (r.description || '').toLowerCase().indexOf(q.toLowerCase()) !== -1)
+    : rooms;
+
+  countEl.textContent = q
+    ? arabicCount(shown.length, { zero: 'مفيش نتائج', one: 'نتيجة واحدة', two: 'نتيجتين', few: 'نتائج بالاسم ده', many: 'نتيجة بالاسم ده' })
+    : arabicCount(rooms.length, { zero: 'مفيش غرف لسه', one: 'غرفة واحدة', two: 'غرفتين', few: 'غرف', many: 'غرفة' });
+
+  if(!shown.length){
+    list.innerHTML = `<p class="empty-state">${q ? 'مفيش غرفة بالاسم ده.' : 'مفيش غرف لسه — اعمل أول واحدة وابدأ الكلام.'}</p>`;
+    return;
+  }
+  list.innerHTML = shown.map(roomCardHTML).join('');
+}
+
+function renderPage(){
+  document.getElementById('main-content').innerHTML = `
+    <div class="page-head">
+      <div class="threshold"><span>المجلس</span></div>
+      <h1>الغرف</h1>
+      <p>غرف مفتوحة لكل الأعضاء: أي حد يقدر يدخل أي غرفة ويكتب فيها. اللي بيفتح غرفة يقدر يعدّلها أو يقفلها.</p>
+    </div>
+
+    <div class="rooms-tools">
+      <div class="search-field">
+        <input type="search" id="room-search" placeholder="دوّر على غرفة بالاسم..." autocomplete="off" aria-label="دوّر على غرفة">
+      </div>
+      <button class="btn btn-primary" id="create-open">+ اعمل غرفة</button>
+    </div>
+
+    <p class="count-line" id="count-line"></p>
+    <div class="room-list" id="room-list"></div>`;
+
+  document.getElementById('room-search').addEventListener('input', (e) => {
+    query = e.target.value;
+    renderRooms();
+  });
+  document.getElementById('create-open').addEventListener('click', openCreate);
+}
+
+function openCreate(){
+  document.getElementById('create-error').classList.remove('show');
+  document.getElementById('create-form').reset();
+  document.getElementById('create-modal').classList.add('open');
+  document.getElementById('room-name').focus();
+}
+function closeCreate(){
+  document.getElementById('create-modal').classList.remove('open');
+}
+
+async function loadRooms(){
+  const { ok, data } = await api('/rooms');
+  if(!ok){
+    document.getElementById('room-list').innerHTML =
+      '<p class="empty-state">مش قادر أجيب الغرف دلوقتي. جرب تحدّث الصفحة.</p>';
+    return;
+  }
+  rooms = data.rooms || [];
+  renderRooms();
+}
+
+async function submitCreate(e){
+  e.preventDefault();
+  const errEl = document.getElementById('create-error');
+  const btn = document.getElementById('create-submit');
+  errEl.classList.remove('show');
+  const name = document.getElementById('room-name').value.trim();
+  const description = document.getElementById('room-desc').value.trim();
+
+  btn.disabled = true;
+  const { ok, data } = await api('/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, description }),
+  });
+  btn.disabled = false;
+
+  if(!ok){
+    errEl.textContent = data.error || 'الغرفة مفتحتش، جرب تاني.';
+    errEl.classList.add('show');
+    return;
+  }
+  closeCreate();
+  if(data.room && data.room.id){
+    window.location.href = `/majlis-room?id=${data.room.id}`;
+    return;
+  }
+  await loadRooms();
+}
+
+async function init(){
+  const session = await api('/session');
+  me = session.ok ? (session.data.user || null) : null;
+
+  if(!me){
+    document.getElementById('main-content').innerHTML = `
+      <div class="page-head">
+        <div class="threshold"><span>المجلس</span></div>
+        <h1>الغرف</h1>
+        <p>الغرف لأعضاء المجلس.</p>
+      </div>
+      <p class="empty-state">
+        لازم تسجل دخول الأول عشان تشوف الغرف وتدخلها.<br><br>
+        <a class="btn btn-primary" href="/majlis">روح لمجلس البرزخ ↗</a>
+      </p>`;
+    return;
+  }
+
+  renderPage();
+  document.getElementById('create-close').addEventListener('click', closeCreate);
+  document.querySelector('#create-modal .modal-overlay').addEventListener('click', closeCreate);
+  document.getElementById('create-form').addEventListener('submit', submitCreate);
+  await loadRooms();
+}
+
+init();
+</script>
+
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b7e315442f8e42949cb13397159288f9"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
