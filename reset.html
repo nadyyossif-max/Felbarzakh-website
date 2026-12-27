@@ -110,7 +110,7 @@
     .then(data => {
       if(!data || !data.valid){ deadLink(); return; }
       titleEl.textContent = 'كلمة مرور جديدة';
-      ledeEl.innerHTML = 'أهلًا <strong>' + (data.username || '') + '</strong>. حط كلمة المرور الجديدة، ' +
+      ledeEl.textContent = 'أهلًا ' + (data.username || '') + '. حط كلمة المرور الجديدة، ' +
         'ولما تحفظها كل الأجهزة اللي داخلة بحسابك هتخرج وهتحتاج تسجل دخول من جديد.';
       form.classList.remove('hidden');
       document.getElementById('new-password').focus();

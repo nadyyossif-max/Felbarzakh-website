@@ -151,9 +151,16 @@ let rooms = [];
 let query = '';
 
 function escapeHTML(str){
-  const div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
+  // Everything a member can type or paste passes through here before it becomes
+  // HTML, including values that land inside a quoted attribute. Quotes are
+  // escaped too: without that, a URL carrying a double quote closes the
+  // attribute and the rest of the value turns into markup.
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function parseDate(iso){

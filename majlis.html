@@ -240,6 +240,7 @@
           <label for="forgot-email">البريد الإلكتروني</label>
           <input type="email" id="forgot-email" autocomplete="email" placeholder="name@example.com">
         </div>
+        <div class="cf-turnstile" id="forgot-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="button" class="btn btn-primary" id="forgot-submit" style="width:100%; justify-content:center;">ابعت الكود</button>
       </div>
 
@@ -330,9 +331,16 @@ const HEART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const COMMENT_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 5h16v11H8l-4 4V5z"/></svg>';
 
 function escapeHTML(str){
-  const div = document.createElement('div');
-  div.textContent = str == null ? '' : String(str);
-  return div.innerHTML;
+  // Everything a member can type or paste passes through here before it becomes
+  // HTML, including values that land inside a quoted attribute. Quotes are
+  // escaped too: without that, a URL carrying a double quote closes the
+  // attribute and the rest of the value turns into markup.
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function timeAgo(iso){
@@ -411,7 +419,7 @@ async function setupNotifications(){
         badge.style.display = 'none';
       }
       dropdown.innerHTML = list.length
-        ? list.map(n => `<a class="notif-item${n.is_read ? '' : ' unread'}" href="${n.link || '#'}">
+        ? list.map(n => `<a class="notif-item${n.is_read ? '' : ' unread'}" href="${escapeHTML(n.link || '#')}">
             <span class="notif-msg">${escapeHTML(n.message)}</span>
             <span class="notif-time">${notifTimeAgo(n.created_at)}</span>
           </a>`).join('')
@@ -536,6 +544,12 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     if(!email){ say('اكتب بريدك الأول.', true); emailInput.focus(); return false; }
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ say('البريد الإلكتروني مش صحيح.', true); emailInput.focus(); return false; }
 
+    // Asking for a code sends mail to an address anyone can type, so the
+    // request has to prove a person made it, exactly like signing in does.
+    const turnstileEl = document.getElementById('forgot-turnstile');
+    const turnstile_token = window.turnstile ? window.turnstile.getResponse(turnstileEl) : '';
+    if(!turnstile_token){ say('من فضلك أكمل التحقق من إنك مش روبوت.', true); return false; }
+
     submitBtn.disabled = true;
     const label = submitBtn.textContent;
     submitBtn.textContent = 'بنبعت...';
@@ -543,9 +557,10 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
       const res = await fetch(`${API}/password/forgot`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email, turnstile_token })
       });
       const data = await res.json().catch(() => ({}));
+      if(!res.ok){ say(data.error || 'مش قادرين نبعت الكود دلوقتي، جرّب تاني.', true); return false; }
       say(data.message || 'لو الإيميل ده مسجل عندنا، بعتنالك كود على بريدك.');
       return true;
     }catch(err){
@@ -554,6 +569,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     }finally{
       submitBtn.disabled = false;
       submitBtn.textContent = label;
+      if (window.turnstile) window.turnstile.reset(turnstileEl);
     }
   }
 
@@ -782,7 +798,7 @@ function postCardHTML(p){
       ${p.avatar_url
         ? `<img class="avatar" style="width:24px;height:24px;" src="${escapeHTML(p.avatar_url)}" alt="">`
         : `<span class="avatar-fallback" style="width:24px;height:24px;font-size:.8rem;">${escapeHTML((p.username||'?').charAt(0))}</span>`}
-      <a class="uname" href="/majlis-profile?u=${encodeURIComponent(p.username)}" onclick="event.stopPropagation()">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
+      <a class="uname" href="/majlis-profile?u=${encodeURIComponent(p.username)}">${escapeHTML(p.username)}</a>${p.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}
       <span class="dot">·</span>
       <span>${timeAgo(p.created_at)}</span>
       <span class="post-cat">${escapeHTML(p.category)}</span>

@@ -3,6 +3,7 @@
 // so a page left open cannot be used to hammer the mailbox.
 import { getSessionUser } from '../_lib/crypto.js';
 import { ensureRecoverySchema, issueCode, resendWaitSeconds } from '../_lib/recovery.js';
+import { tooMany, note } from '../_lib/limits.js';
 import { mailConfigured, sendMail } from '../_lib/mail.js';
 import { verifyCodeEmail } from '../_lib/emails.js';
 
@@ -22,11 +23,20 @@ export async function onRequestPost(context) {
 
   try {
     await ensureRecoverySchema(db);
+
+    // The minute cooldown is the first gate; this is the ceiling behind it, so
+    // a page left open cannot turn into a stream of mail all evening.
+    const bucket = `resend:verify:${user.id}`;
+    if (await tooMany(db, bucket, 5, 3600)) {
+      return json({ error: 'طلبت أكواد كتير في وقت قصير. استنى شوية وجرب تاني.' }, 429);
+    }
+
     const wait = await resendWaitSeconds(db, user.id, 'verify');
     if (wait > 0) {
       return json({ error: `استنى ${wait} ثانية قبل ما تطلب كود تاني.`, wait_seconds: wait }, 429);
     }
 
+    await note(db, bucket);
     const { code } = await issueCode(db, user.id, 'verify');
     const siteUrl = new URL(request.url).origin;
     const message = verifyCodeEmail({ username: user.username, code, siteUrl });

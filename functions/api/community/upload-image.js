@@ -6,7 +6,8 @@
 // Returns { url } once GitHub confirms the commit. The file becomes live on
 // the site after Cloudflare Pages finishes its automatic redeploy (roughly
 // 10-30 seconds later), since this is a static-hosted repo.
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
+import { tooMany, note } from './_lib/limits.js';
 
 const REPO_OWNER = 'nadyyossif-max';
 const REPO_NAME = 'Felbarzakh-website';
@@ -19,12 +20,33 @@ const ALLOWED_TYPES = {
   'image/gif': 'gif',
 };
 
+// What the bytes actually are, not what the browser said they are. A file is
+// only kept when its first bytes match the format its type claims.
+const SIGNATURES = {
+  jpg: [[0xff, 0xd8, 0xff]],
+  png: [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+  gif: [[0x47, 0x49, 0x46, 0x38]],
+  webp: [[0x52, 0x49, 0x46, 0x46]], // RIFF....WEBP
+};
+
+// Every upload is a commit to the repository, so the number a member can make
+// is capped hard: enough for a real conversation, nothing like a pipeline.
+const UPLOADS_PER_DAY = 20;
+
+function looksLike(bytes, ext) {
+  const wanted = SIGNATURES[ext] || [];
+  return wanted.some((sig) => sig.every((b, i) => bytes[i] === b));
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   const db = env.DB;
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+  // A confirmed address before a member can write into the repository.
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   if (!env.GITHUB_UPLOAD_TOKEN) {
     return json({ error: 'رفع الصور مش مفعّل على السيرفر لسه.' }, 500);
@@ -49,10 +71,20 @@ export async function onRequestPost(context) {
   }
 
   const ext = ALLOWED_TYPES[file.type];
-  const filename = `${crypto.randomUUID()}.${ext}`;
-  const repoPath = `images/community-uploads/${filename}`;
 
   const buffer = await file.arrayBuffer();
+  if (!looksLike(new Uint8Array(buffer), ext)) {
+    return json({ error: 'الملف ده مش صورة بالشكل اللي بيقول عليه.' }, 400);
+  }
+
+  const bucket = `upload:${user.id}`;
+  if (await tooMany(db, bucket, UPLOADS_PER_DAY, 86400)) {
+    return json({ error: 'رفعت صور كتير النهاردة. جرّب تاني بكرة.' }, 429);
+  }
+  await note(db, bucket);
+
+  const filename = `${crypto.randomUUID()}.${ext}`;
+  const repoPath = `images/community-uploads/${filename}`;
   const base64Content = arrayBufferToBase64(buffer);
 
   const ghRes = await fetch(

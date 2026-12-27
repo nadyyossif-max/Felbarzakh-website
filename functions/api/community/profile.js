@@ -1,6 +1,7 @@
 // functions/api/community/profile.js
 // PATCH { bio?, avatar_url?, username? } -> updates the logged-in user's own profile.
 import { getSessionUser } from './_lib/crypto.js';
+import { cleanUrl } from './_lib/urls.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
 
@@ -19,10 +20,15 @@ export async function onRequestPatch(context) {
   }
 
   const bio = body.bio != null ? String(body.bio).trim().slice(0, 300) : (user.bio || null);
-  const avatarUrl = body.avatar_url != null ? String(body.avatar_url).trim().slice(0, 500) : (user.avatar_url || null);
 
-  if (avatarUrl && !/^https:\/\//.test(avatarUrl)) {
-    return json({ error: 'رابط الصورة لازم يبدأ بـ https://' }, 400);
+  // The avatar is shown inside <img src="..."> on every page that lists
+  // members, so it is stored only when it parses as an https URL and carries
+  // nothing that could end the attribute.
+  let avatarUrl = user.avatar_url || null;
+  if (body.avatar_url != null) {
+    const avatar = cleanUrl(body.avatar_url, { max: 500, protocols: ['https:'] });
+    if (avatar.error) return json({ error: avatar.error }, avatar.status);
+    avatarUrl = avatar.url;
   }
 
   let username = user.username;
