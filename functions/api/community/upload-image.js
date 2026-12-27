@@ -112,29 +112,14 @@ export async function onRequestPost(context) {
 
   const publicUrl = `https://felbarzakh-website.pages.dev/${repoPath}`;
 
-  // GitHub has the file, but Pages needs a few seconds to publish the commit.
-  // A page handed this URL too early asks for a path that is not there yet and
-  // gets the site's HTML page back, which an <img> cannot show, so wait until
-  // the file really answers as an image before telling the page it is ready.
-  const ready = await waitUntilServed(publicUrl);
-  return json({ url: publicUrl, ready }, ready ? 201 : 202);
-}
-
-const SERVE_ATTEMPTS = 8;
-const SERVE_DELAY_MS = 2000;
-
-export async function waitUntilServed(url) {
-  for (let attempt = 0; attempt < SERVE_ATTEMPTS; attempt++) {
-    try {
-      const res = await fetch(url, { method: 'HEAD', headers: { 'Cache-Control': 'no-cache' } });
-      const type = (res.headers.get('content-type') || '').toLowerCase();
-      if (res.ok && type.startsWith('image/')) return true;
-    } catch (e) {
-      /* not published yet */
-    }
-    if (attempt < SERVE_ATTEMPTS - 1) await new Promise((resolve) => setTimeout(resolve, SERVE_DELAY_MS));
-  }
-  return false;
+  // Answer straight away. This used to wait here for Pages to publish the
+  // commit, which held the member's editor for up to sixteen seconds on a
+  // request that may be cut short long before that; a member watching
+  // "جاري رفع الصورة..." with no end is worse than a picture that appears a
+  // few seconds late. The page asks again in the background instead, and a
+  // missing upload now answers 404 with no-store (functions/images/
+  // community-uploads/[[path]].js), so an early look cannot stick.
+  return json({ url: publicUrl }, 201);
 }
 
 function arrayBufferToBase64(buffer) {

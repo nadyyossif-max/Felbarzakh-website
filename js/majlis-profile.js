@@ -17,6 +17,25 @@ function uploadSrc(url){
   return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
 }
 
+// The picture is committed to the repository, but Pages needs a moment to
+// publish it. Ask again in the background and re-render once it is really an
+// image, so nothing on the page waits on it.
+function watchUploaded(url, done){
+  let tries = 0;
+  const tick = async () => {
+    tries++;
+    let live = false;
+    try{
+      const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      const type = (res.headers.get('content-type') || '').toLowerCase();
+      live = res.ok && type.indexOf('image/') === 0;
+    }catch(e){}
+    if(live){ if(done) done(); return; }
+    if(tries < 10) setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 1500);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -140,6 +159,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
   const statusEl = document.getElementById('edit-avatar-status');
   const submitBtn = e.target.querySelector('button[type="submit"]');
   let avatar_url = document.getElementById('edit-avatar').value.trim() || null;
+  let uploadedUrl = null;
 
   try{
     if (fileInput.files && fileInput.files[0]) {
@@ -148,15 +168,15 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
       const fd = new FormData();
       fd.append('image', fileInput.files[0]);
       const upRes = await fetch(`${API}/upload-image`, { method: 'POST', credentials: 'include', body: fd });
-      const upData = await upRes.json();
-      if (!upRes.ok) {
-        errEl.textContent = upData.error || 'تعذر رفع الصورة.'; errEl.classList.add('show');
+      let upData = {};
+      try { upData = await upRes.json(); } catch(e){ upData = {}; }
+      if (!upRes.ok || !upData.url) {
+        errEl.textContent = upData.error || 'تعذر رفع الصورة، حاول تاني.'; errEl.classList.add('show');
         submitBtn.disabled = false; statusEl.textContent = ''; return;
       }
       avatar_url = upData.url;
-      statusEl.textContent = upData.ready === false
-        ? 'الصورة اتحملت وبتتنشر دلوقتي — هتظهر خلال لحظة.'
-        : 'الصورة اتحملت.';
+      uploadedUrl = upData.url;
+      statusEl.textContent = 'الصورة اتحملت.';
     }
 
     const res = await fetch(`${API}/profile`, {
@@ -173,6 +193,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
     profileUser.username = data.user.username;
     statusEl.textContent = '';
     closeEditModal();
+    if(uploadedUrl) watchUploaded(uploadedUrl, () => renderPage());
     if(usernameChanged){
       window.location.href = `/majlis-profile?u=${encodeURIComponent(data.user.username)}`;
       return;
@@ -180,6 +201,7 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
     renderPage();
   } catch(e){
     submitBtn.disabled = false;
+    statusEl.textContent = '';
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
   }
 });

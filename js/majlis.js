@@ -20,6 +20,25 @@ function uploadSrc(url){
   return s + (s.indexOf('?') === -1 ? '?v=' + UPLOAD_VERSION : '&v=' + UPLOAD_VERSION);
 }
 
+// The picture is committed to the repository, but Pages needs a moment to
+// publish it. Ask again in the background and re-render once it is really an
+// image, so nothing on the page waits on it.
+function watchUploaded(url, done){
+  let tries = 0;
+  const tick = async () => {
+    tries++;
+    let live = false;
+    try{
+      const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      const type = (res.headers.get('content-type') || '').toLowerCase();
+      live = res.ok && type.indexOf('image/') === 0;
+    }catch(e){}
+    if(live){ if(done) done(); return; }
+    if(tries < 10) setTimeout(tick, 2000);
+  };
+  setTimeout(tick, 1500);
+}
+
 function escapeHTML(str){
   // Everything a member can type or paste passes through here before it becomes
   // HTML, including values that land inside a quoted attribute. Quotes are
@@ -422,6 +441,7 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
   const submitBtn = e.target.querySelector('button[type="submit"]');
 
   let imageUrl = null;
+  let uploadedUrl = null;
   try{
     if (imageInput.files && imageInput.files[0]) {
       submitBtn.disabled = true;
@@ -429,15 +449,15 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
       const fd = new FormData();
       fd.append('image', imageInput.files[0]);
       const upRes = await fetch(`${API}/upload-image`, { method: 'POST', credentials: 'include', body: fd });
-      const upData = await upRes.json();
-      if (!upRes.ok) {
-        errEl.textContent = upData.error || 'تعذر رفع الصورة.'; errEl.classList.add('show');
+      let upData = {};
+      try { upData = await upRes.json(); } catch(e){ upData = {}; }
+      if (!upRes.ok || !upData.url) {
+        errEl.textContent = upData.error || 'تعذر رفع الصورة، حاول تاني.'; errEl.classList.add('show');
         submitBtn.disabled = false; imageStatus.textContent = ''; return;
       }
       imageUrl = upData.url;
-      imageStatus.textContent = upData.ready === false
-        ? 'الصورة اتحملت وبتتنشر دلوقتي — هتظهر خلال لحظة.'
-        : 'الصورة اتحملت.';
+      uploadedUrl = upData.url;
+      imageStatus.textContent = 'الصورة اتحملت.';
     }
 
     const res = await fetch(`${API}/posts`, {
@@ -453,6 +473,7 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
     closeComposer();
     nextCursor = null;
     loadPosts(true);
+    if(uploadedUrl) watchUploaded(uploadedUrl, () => loadPosts(true));
   } catch(e){
     submitBtn.disabled = false;
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
