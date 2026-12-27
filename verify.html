@@ -125,7 +125,7 @@
       if(!user){ needLogin(); return; }
       if(user.email_verified){ already(); return; }
       titleEl.textContent = 'فاضل خطوة واحدة';
-      ledeEl.innerHTML = 'بعتنالك كود 6 أرقام على <strong dir="ltr">' + (user.email || 'بريدك') + '</strong>. ' +
+      ledeEl.textContent = 'بعتنالك كود 6 أرقام على ' + (user.email || 'بريدك') + '. ' +
         'حطه هنا وهيبقى تقدر تكتب وتعلّق في المجلس. الكود صالح ربع ساعة.';
       form.classList.remove('hidden');
       codeInput.focus();

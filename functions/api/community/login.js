@@ -2,8 +2,17 @@
 // POST { email, password } -> verifies credentials, creates a session, sets cookie.
 import { verifyPassword, randomToken, sessionCookie } from './_lib/crypto.js';
 import { verifyTurnstile } from './_lib/turnstile.js';
+import { tooMany, note, clearBucket } from './_lib/limits.js';
 
 const SESSION_DAYS = 30;
+
+// A wrong password is counted per address and per address+IP, and a burst of
+// them is answered with a wait. Counting the pair rather than the address alone
+// means nobody can lock a member out of his own account from somewhere else,
+// and the answer is the same whether or not the address has an account.
+const FAIL_LIMIT_PER_PAIR = 8;
+const FAIL_LIMIT_PER_IP = 30;
+const FAIL_WINDOW_SECONDS = 900;
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -30,22 +39,39 @@ export async function onRequestPost(context) {
     return json({ error: 'البريد الإلكتروني وكلمة المرور مطلوبين.' }, 400);
   }
 
+  const ip = remoteIp || 'unknown';
+  const pairBucket = `login:pair:${email}|${ip}`;
+  const ipBucket = `login:ip:${ip}`;
+
+  const pairFull = await tooMany(db, pairBucket, FAIL_LIMIT_PER_PAIR, FAIL_WINDOW_SECONDS);
+  const ipFull = await tooMany(db, ipBucket, FAIL_LIMIT_PER_IP, FAIL_WINDOW_SECONDS);
+  if (pairFull || ipFull) {
+    return json({ error: 'محاولات دخول كتير من هنا. استنى ربع ساعة وجرب تاني.' }, 429);
+  }
+
   const user = await db.prepare(
     'SELECT id, username, password_hash, password_salt, avatar_url, bio, email, email_verified, is_admin, is_banned FROM users WHERE email = ?'
   ).bind(email).first();
 
   if (!user) {
+    await note(db, pairBucket);
+    await note(db, ipBucket);
     return json({ error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401);
   }
 
   const valid = await verifyPassword(password, user.password_salt, user.password_hash);
   if (!valid) {
+    await note(db, pairBucket);
+    await note(db, ipBucket);
     return json({ error: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' }, 401);
   }
 
   if (user.is_banned) {
     return json({ error: 'هذا الحساب محظور.' }, 403);
   }
+
+  // A good password clears the count for this address from this place.
+  await clearBucket(db, pairBucket);
 
   const token = randomToken();
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString();

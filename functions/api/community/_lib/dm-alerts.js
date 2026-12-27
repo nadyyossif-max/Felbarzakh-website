@@ -23,7 +23,7 @@ export const ALERT_WINDOW_MINUTES = 15;
 // sitting in the conversation keeps this fresh. The window is deliberately
 // longer than one poll: a slow phone must not tip it over into an email.
 export const LOOKING_WINDOW_SECONDS = 120;
-export const PREVIEW_CHARS = 110;
+export const PREVIEW_CHARS = 80;
 
 let schemaReady = null;
 
@@ -188,7 +188,21 @@ export function isLiveRequest(env, requestUrl) {
 // One line of what was written: no paragraphs, no formatting, capped. The full
 // message stays on the site.
 export function previewLine(body) {
-  const text = String(body == null ? '' : body).replace(/\s+/g, ' ').trim();
+  // The preview is the one part of a private message that leaves the site, and
+  // it leaves from the site's own address. Whoever writes the message decides
+  // what lands in that mail, so anything that reads as a link, an address or a
+  // handle is taken out before it goes: a member must not be able to put a
+  // clickable destination or a phone number into mail that looks like ours.
+  const text = String(body == null ? '' : body)
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\bwww\.\S+/gi, ' ')
+    .replace(/\b(?:t\.me|wa\.me|telegram\.me|bit\.ly|tinyurl\.com|cutt\.ly)\S*/gi, ' ')
+    .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, ' ')
+    .replace(/\b@[A-Za-z0-9_]{2,}/g, ' ')
+    .replace(/\+?\d[\d\s-]{6,}\d/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return '…';
   if (text.length <= PREVIEW_CHARS) return text;
   return `${text.slice(0, PREVIEW_CHARS).trimEnd()}…`;
 }

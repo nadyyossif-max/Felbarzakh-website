@@ -14,6 +14,7 @@
 // GET    ?username=<name> -> list that user's saved items publicly (no login needed, read-only).
 //        (no username, logged in)          -> list the current user's own saved items.
 import { getSessionUser } from './_lib/crypto.js';
+import { cleanUrl } from './_lib/urls.js';
 
 const DB_TARGET_TYPES = ['post', 'comment'];
 const NOTEBOOK_TARGET_TYPES = ['episode', 'article', 'link', 'quote'];
@@ -64,12 +65,17 @@ export async function onRequestPost(context) {
 
   if (NOTEBOOK_TARGET_TYPES.includes(targetType)) {
     const title = (body.title || '').trim();
-    const url = body.url ? String(body.url).trim().slice(0, 500) : null;
     if (title.length < 1 || title.length > 200) {
       return json({ error: 'العنوان لازم يكون بين 1 و200 حرف.' }, 400);
     }
-    if (url && !/^https?:\/\//i.test(url)) {
-      return json({ error: 'الرابط لازم يبدأ بـ http:// أو https://' }, 400);
+    // The notebook is public, so this link is markup on a page other people
+    // open: it is stored only when it parses and carries nothing that could
+    // end the href attribute.
+    let url = null;
+    if (body.url) {
+      const link = cleanUrl(body.url, { max: 500, protocols: ['http:', 'https:'] });
+      if (link.error) return json({ error: link.error }, link.status);
+      url = link.url;
     }
     const result = await db.prepare(
       'INSERT INTO saves (user_id, target_type, title, url, note) VALUES (?, ?, ?, ?, ?)'

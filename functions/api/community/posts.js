@@ -4,6 +4,7 @@
 //      -> creates a post (requires login)
 import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { awardPoints, checkAndAwardBadges } from './_lib/gamification.js';
+import { cleanUrl } from './_lib/urls.js';
 
 const CATEGORIES = ['نقاش', 'اقتراح حلقة', 'مناقشة حلقة', 'فكرة', 'سؤال', 'كتاب / فيلم / موسيقى', 'أخرى'];
 const PAGE_SIZE = 20;
@@ -62,10 +63,17 @@ export async function onRequestPost(context) {
   const category = body.category;
   const relatedEpisode = body.related_episode_slug ? String(body.related_episode_slug).slice(0, 120) : null;
   const relatedArticle = body.related_article_slug ? String(body.related_article_slug).slice(0, 120) : null;
-  const imageUrl = body.image_url ? String(body.image_url).slice(0, 500) : null;
-
-  if (imageUrl && !imageUrl.startsWith('https://felbarzakh-website.pages.dev/images/community-uploads/')) {
-    return json({ error: 'رابط صورة غير صالح.' }, 400);
+  // A post image is markup on the feed and on the post page: it has to be one
+  // of our own uploads, and it has to be a URL that cannot end the attribute.
+  let imageUrl = null;
+  if (body.image_url) {
+    const image = cleanUrl(body.image_url, {
+      max: 500,
+      protocols: ['https:'],
+      prefix: 'https://felbarzakh-website.pages.dev/images/community-uploads/',
+    });
+    if (image.error) return json({ error: 'رابط صورة غير صالح.' }, 400);
+    imageUrl = image.url;
   }
 
   if (title.length < 3 || title.length > 200) {
