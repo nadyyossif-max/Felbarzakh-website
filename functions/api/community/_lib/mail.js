@@ -1,3 +1,5 @@
+import { randomToken } from './crypto.js';
+
 // functions/api/community/_lib/mail.js
 // The one place the site sends email from. Nothing else in the code knows which
 // provider is in use: callers speak sendMail(env, { to, subject, text, html }).
@@ -93,20 +95,48 @@ function wrap76(b64) {
   return b64.replace(/(.{76})/g, '$1\r\n');
 }
 
-// A plain, single-part HTML message: one link or one code, no images, so it
-// reads like a person wrote it and filters have little to dislike.
+// A small multipart message: the same text twice, once as plain text and once
+// as HTML, so no filter sees an HTML-only body. Every header is ASCII: the
+// display name and the subject are RFC 2047 encoded, the addresses are bare,
+// and Reply-To points back at the same mailbox.
 function buildMime(env, { to, subject, text, html }) {
   const from = senderAddress(env);
-  const body = html || `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.9">${String(text || '').replace(/\n/g, '<br>')}</div>`;
+  const plain = String(text || '').trim() || stripTags(html || '');
+  const rich =
+    html ||
+    `<div dir="rtl" style="font-family:Arial,sans-serif;font-size:16px;line-height:1.9">${plain
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>')}</div>`;
+  const boundary = `barzakh-${randomToken(12)}`;
   const headers = [
     `From: =?UTF-8?B?${base64Utf8(SENDER_NAME)}?= <${from}>`,
+    `Reply-To: <${from}>`,
     `To: <${to}>`,
     `Subject: =?UTF-8?B?${base64Utf8(subject)}?=`,
+    `Date: ${new Date().toUTCString()}`,
     'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  ];
+  const body = [
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrap76(base64Utf8(plain)),
+    `--${boundary}`,
     'Content-Type: text/html; charset="UTF-8"',
     'Content-Transfer-Encoding: base64',
-  ];
-  return `${headers.join('\r\n')}\r\n\r\n${wrap76(base64Utf8(body))}`;
+    '',
+    wrap76(base64Utf8(rich)),
+    `--${boundary}--`,
+  ].join('\r\n');
+  return `${headers.join('\r\n')}\r\n\r\n${body}`;
+}
+
+function stripTags(value) {
+  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 async function sendViaGmail(env, message) {
