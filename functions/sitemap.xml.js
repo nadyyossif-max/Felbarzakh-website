@@ -3,7 +3,7 @@
 // episode is in it the moment it is published.
 import { loadItems, articleURL, episodeURL, SITE, SECURITY_HEADERS } from './_lib/items.js';
 
-const STATIC_PAGES = ['/', '/episodes', '/articles', '/glossary', '/impossible-links', '/files', '/portfolio', '/majlis'];
+const STATIC_PAGES = ['/', '/episodes', '/articles', '/glossary', '/impossible-links', '/files', '/portfolio', '/majlis', '/privacy', '/terms'];
 
 export async function onRequestGet(context) {
   const { request, env } = context;
