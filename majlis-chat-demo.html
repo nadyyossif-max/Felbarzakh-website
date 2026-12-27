@@ -93,6 +93,7 @@
   .chat-empty{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; color:var(--mist2); font-size:.88rem; text-align:center; padding:30px; line-height:1.9;}
 
   .chat-composer{border-top:1px solid rgba(201,168,118,.15); padding:12px 14px; display:flex; gap:10px; align-items:flex-end;}
+  .chat-composer[hidden]{display:none;}
   .chat-composer textarea{flex:1; min-height:44px; max-height:140px; resize:none; padding:11px 14px; font-family:'Cairo'; font-size:.9rem; line-height:1.7; background:var(--black); border:1px solid rgba(201,168,118,.3); border-radius:2px; color:var(--text);}
   .chat-composer textarea:focus{outline:none; border-color:var(--gold);}
   .composer-note{font-size:.72rem; color:var(--mist2); padding:0 14px 12px;}
@@ -151,7 +152,7 @@
     '/api/community/messages': { threads: [
       { id: 1, other_id: 2, other_username: 'سلمى', other_avatar: null, last_body: 'حبيتها جدًا، خاصة الجزء التاني.', last_sender_id: 2, last_message_at: iso(4), unread: 2 },
       { id: 2, other_id: 3, other_username: 'karim_99', other_avatar: null, last_body: 'ابعتلي لينك الحلقة لو سمحت', last_sender_id: 3, last_message_at: iso(180), unread: 0 },
-      { id: 3, other_id: 4, other_username: 'نور', other_avatar: null, last_body: 'أنا: تمام، هبعتلك المسودة بكرة', last_sender_id: 1, last_message_at: iso(1500), unread: 0 }
+      { id: 3, other_id: 4, other_username: 'نور', other_avatar: null, last_body: 'تمام، هبعتلك المسودة بكرة', last_sender_id: 1, last_message_at: iso(1500), unread: 0 }
     ], unread_total: 2 },
     '/api/community/messages/1': { thread_id: 1, other: { id: 2, username: 'سلمى', avatar_url: null }, messages: [
       { id: 1, sender_id: 1, body: 'أهلاً سلمى، رأيك في الحلقة الأخيرة؟', created_at: iso(95), read_at: null },
@@ -162,7 +163,6 @@
     ], last_id: 5 },
     '/api/community/members?q=نو': { members: [ { id: 4, username: 'نور', avatar_url: null } ] }
   };
-  const orig = window.fetch;
   window.fetch = async function(url, opts){
     const u = String(url).replace('https://felbarzakh-website.pages.dev','');
     if (data[u]) {
