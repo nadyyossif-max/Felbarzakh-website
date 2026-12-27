@@ -184,9 +184,10 @@ document.getElementById('edit-form').addEventListener('submit', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ avatar_url, bio: bio || null, username: newUsername })
     });
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch(e){ data = {}; }
     submitBtn.disabled = false;
-    if(!res.ok){ errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show'); return; }
+    if(!res.ok){ errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show'); statusEl.textContent = ''; return; }
     const usernameChanged = data.user.username !== profileUser.username;
     profileUser.avatar_url = data.user.avatar_url;
     profileUser.bio = data.user.bio;

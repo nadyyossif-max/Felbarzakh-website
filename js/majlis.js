@@ -465,9 +465,10 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title, body, category, image_url: imageUrl })
     });
-    const data = await res.json();
+    let data = {};
+    try { data = await res.json(); } catch(e){ data = {}; }
     submitBtn.disabled = false;
-    if(!res.ok){ errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show'); return; }
+    if(!res.ok){ errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show'); imageStatus.textContent = ''; return; }
     document.getElementById('composer-form').reset();
     imageStatus.textContent = '';
     closeComposer();
@@ -476,6 +477,7 @@ document.getElementById('composer-form').addEventListener('submit', async (e) =>
     if(uploadedUrl) watchUploaded(uploadedUrl, () => loadPosts(true));
   } catch(e){
     submitBtn.disabled = false;
+    imageStatus.textContent = '';
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
   }
 });
