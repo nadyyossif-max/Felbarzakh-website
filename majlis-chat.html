@@ -112,10 +112,13 @@
     .chat-pane{min-height:auto;}
     .chat-shell:not(.thread-open) .chat-pane{display:none;}
     .chat-shell.thread-open .chat-list{display:none;}
-    .chat-shell.thread-open .chat-pane{display:flex; min-height:64vh;}
+    /* an open conversation takes the screen: only the messages scroll */
+    body.chatting .page-head{display:none;}
+    .chat-shell.thread-open{height:calc(100vh - 130px); min-height:380px;}
+    .chat-shell.thread-open .chat-pane{display:flex; height:100%; min-height:0;}
     .chat-shell:not(.thread-open) .chat-list{max-height:none;}
     .back-btn{display:flex; align-items:center; justify-content:center;}
-    .chat-messages{max-height:52vh;}
+    .chat-messages{max-height:none;}
     .bubble{max-width:85%;}
   }
 </style>
@@ -256,6 +259,7 @@ function renderShell(){
   });
   document.getElementById('back-btn').addEventListener('click', () => {
     document.getElementById('chat-shell').classList.remove('thread-open');
+    document.body.classList.remove('chatting');
     active = null;
     renderPaneHead();
     renderMessages([]);
@@ -380,6 +384,7 @@ function renderPaneHead(){
 
 function backToList(){
   document.getElementById('chat-shell').classList.remove('thread-open');
+  document.body.classList.remove('chatting');
   active = null;
   lastMessageId = 0;
   renderPaneHead();
@@ -444,6 +449,7 @@ async function openConversation(threadId){
   active = { id: data.thread_id, other: data.other };
   lastMessageId = data.last_id || 0;
   document.getElementById('chat-shell').classList.add('thread-open');
+  document.body.classList.add('chatting');
   renderPaneHead();
   renderMessages(data.messages || []);
   renderThreadList();
@@ -463,6 +469,7 @@ async function openConversationWith(member){
   active = { id: null, other: { id: member.id, username: member.username, avatar_url: member.avatar_url } };
   lastMessageId = 0;
   document.getElementById('chat-shell').classList.add('thread-open');
+  document.body.classList.add('chatting');
   renderPaneHead();
   renderMessages([]);
   renderThreadList();
