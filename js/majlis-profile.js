@@ -121,6 +121,29 @@ function postCardHTML(p){
   </a>`;
 }
 
+
+/* The picture, big. One tap to open, one tap anywhere to close. */
+function openAvatarViewer(){
+  const viewer = document.getElementById('avatar-viewer');
+  const img = document.getElementById('avatar-viewer-img');
+  const source = document.querySelector('#profile-avatar-btn img');
+  if(!viewer || !img || !source) return;
+  img.src = source.getAttribute('src') || '';
+  viewer.classList.add('open');
+  document.body.classList.add('viewer-open');
+  const closeBtn = document.getElementById('avatar-viewer-close');
+  if(closeBtn) closeBtn.focus();
+}
+function closeAvatarViewer(){
+  const viewer = document.getElementById('avatar-viewer');
+  if(!viewer) return;
+  viewer.classList.remove('open');
+  document.body.classList.remove('viewer-open');
+}
+document.getElementById('avatar-viewer').addEventListener('click', closeAvatarViewer);
+document.getElementById('avatar-viewer-close').addEventListener('click', closeAvatarViewer);
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeAvatarViewer(); });
+
 function renderPage(){
   const main = document.getElementById('main-content');
   if(!profileUser){
@@ -131,7 +154,7 @@ function renderPage(){
   main.innerHTML = `
     <div class="profile-head">
       ${profileUser.avatar_url
-        ? `<img class="avatar-lg" src="${escapeHTML(uploadSrc(profileUser.avatar_url))}" alt="">`
+        ? `<button class="avatar-lg-btn" id="profile-avatar-btn" aria-label="تكبير الصورة الشخصية"><img class="avatar-lg" src="${escapeHTML(uploadSrc(profileUser.avatar_url))}" alt=""></button>`
         : `<span class="avatar-lg-fallback">${escapeHTML(profileUser.username.charAt(0))}</span>`}
       <div>
         <h1>${profileUser.online ? '<span class="dot-online" title="أونلاين دلوقتي"></span>' : ''}${escapeHTML(profileUser.username)}${profileUser.is_admin ? '<span class="founder-badge">👑 المؤسس</span>' : ''}</h1>
@@ -155,6 +178,8 @@ function renderPage(){
   if(isOwn){
     document.getElementById('edit-btn').addEventListener('click', openEditModal);
   }
+  const avatarBtn = document.getElementById('profile-avatar-btn');
+  if(avatarBtn) avatarBtn.addEventListener('click', openAvatarViewer);
 }
 
 // Opening the editor always starts from a clean state. Without this, an attempt
