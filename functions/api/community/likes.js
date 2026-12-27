@@ -7,7 +7,7 @@
 // - If the user already reacted with the SAME type -> removes it (toggle off).
 // - If the user already reacted with a DIFFERENT type -> updates it in place.
 // Returns { reaction: <type>|null, counts: { <type>: n, ... }, total: n }
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { awardPoints, checkAndAwardBadges, notify } from './_lib/gamification.js';
 
 const REACTION_TYPES = ['مفيد', 'مثير_للتفكير', 'اتفق', 'مختلف_عليه'];
@@ -18,6 +18,8 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

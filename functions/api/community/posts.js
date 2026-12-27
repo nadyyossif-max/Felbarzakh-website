@@ -2,7 +2,7 @@
 // GET  ?cursor=<id>&category=<cat>  -> paginated list of posts (newest first)
 // POST { title, body, category, related_episode_slug?, related_article_slug? }
 //      -> creates a post (requires login)
-import { getSessionUser } from './_lib/crypto.js';
+import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { awardPoints, checkAndAwardBadges } from './_lib/gamification.js';
 
 const CATEGORIES = ['نقاش', 'اقتراح حلقة', 'مناقشة حلقة', 'فكرة', 'سؤال', 'كتاب / فيلم / موسيقى', 'أخرى'];
@@ -47,6 +47,8 @@ export async function onRequestPost(context) {
 
   const user = await getSessionUser(request, db);
   if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+  const blocked = unverifiedResponse(user);
+  if (blocked) return blocked;
 
   let body;
   try {

@@ -59,6 +59,10 @@
   .view-btn{background:transparent; border:1px solid rgba(201,168,118,.3); color:var(--mist2); font-family:'Cairo'; font-size:.88rem; padding:8px 22px; border-radius:20px; cursor:pointer; transition:all .25s;}
   .view-btn.active{background:var(--gold); color:#111; border-color:var(--gold); font-weight:700;}
   .user-row{display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:var(--panel); border:1px solid rgba(201,168,118,.2); border-radius:2px; padding:16px 22px; margin-bottom:10px;}
+  .user-reset-out{flex-basis:100%; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; padding:12px 14px; background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.25); border-radius:6px;}
+  .user-reset-out[hidden]{display:none;}
+  .user-reset-out input{flex:1 1 320px; min-width:0; padding:9px 12px; background:#080808; border:1px solid rgba(201,168,118,.25); border-radius:4px; color:var(--text); font-size:.8rem; direction:ltr; text-align:left;}
+  .user-reset-out .reset-note{flex-basis:100%; font-size:.76rem; color:var(--mist2);}
   .user-main{flex:1; min-width:200px;}
   .user-main .uname{color:var(--gold-bright); text-decoration:none; font-size:1rem;}
   .user-main .uname:hover{color:var(--gold);}
@@ -266,6 +270,7 @@ function userRowHTML(u){
       <a class="uname" href="/majlis-profile?u=${encodeURIComponent(u.username)}">${escapeHTML(u.username)}</a>
       ${u.is_admin ? '<span class="user-tag">أدمن</span>' : ''}
       ${u.is_banned ? '<span class="user-tag banned">محظور</span>' : ''}
+      ${u.email_verified ? '' : '<span class="user-tag">بريد غير متأكد</span>'}
       <div class="user-meta">
         <span dir="ltr">${escapeHTML(u.email)}</span>
         <span>انضم: ${joined}</span>
@@ -275,6 +280,9 @@ function userRowHTML(u){
       </div>
     </div>
     ${u.is_admin ? '' : `<button class="btn ${u.is_banned ? '' : 'btn-danger'} user-ban-btn" data-id="${u.id}" data-ban="${u.is_banned ? '0' : '1'}">${u.is_banned ? 'إلغاء الحظر' : 'حظر'}</button>`}
+    <button class="btn user-reset-btn" data-id="${u.id}" data-name="${escapeHTML(u.username)}">لينك استعادة</button>
+    <button class="btn user-email-btn" data-id="${u.id}" data-name="${escapeHTML(u.username)}" data-email="${escapeHTML(u.email || '')}">تعديل البريد</button>
+    <div class="user-reset-out" id="reset-out-${u.id}" hidden></div>
   </div>`;
 }
 
@@ -296,6 +304,72 @@ async function loadUsers(){
         if(!confirm(ban ? 'حظر المستخدم ده من مجلس البرزخ؟' : 'إلغاء حظر المستخدم ده؟')) return;
         await setBanned(parseInt(btn.dataset.id, 10), ban);
         loadUsers(); loadStats();
+      });
+    });
+
+    container.querySelectorAll('.user-email-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const current = btn.dataset.email || '';
+        const next = prompt('البريد الإلكتروني الجديد لـ ' + (btn.dataset.name || '') + ' (هيتسجل إنه متأكد):', current);
+        if(next === null) return;
+        const email = next.trim().toLowerCase();
+        if(!email) return;
+        btn.disabled = true;
+        try{
+          const res = await fetch(`${API}/admin/users`, {
+            method: 'PATCH', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: id, email })
+          });
+          const data = await res.json().catch(() => ({}));
+          if(!res.ok){ alert(data.error || 'مقدرناش نحفظ البريد.'); return; }
+          loadUsers();
+        }catch(e){
+          alert('حصل خطأ في الاتصال، جرّب تاني.');
+        }finally{
+          btn.disabled = false;
+        }
+      });
+    });
+
+    container.querySelectorAll('.user-reset-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = parseInt(btn.dataset.id, 10);
+        const name = btn.dataset.name || '';
+        const box = document.getElementById(`reset-out-${id}`);
+        btn.disabled = true;
+        btn.textContent = 'بيتولّد...';
+        try{
+          const res = await fetch(`${API}/admin/reset-link`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user_id: id })
+          });
+          const data = await res.json();
+          if(!res.ok || !data.url){
+            alert(data.error || 'مقدرناش نولّد اللينك.');
+            return;
+          }
+          box.hidden = false;
+          box.innerHTML = `
+            <input type="text" readonly value="${escapeHTML(data.url)}">
+            <button class="btn reset-copy-btn" type="button">نسخ اللينك</button>
+            <button class="btn reset-close-btn" type="button">قفل</button>
+            <span class="reset-note">لينك لإعادة تعيين كلمة مرور ${escapeHTML(name)} — صالح ${data.minutes} دقيقة وباستخدام واحد. ابعتهوله بنفسك على واتساب أو تليجرام. لما يستخدمه كل الأجهزة اللي داخلة بحسابه هتخرج.</span>`;
+          const input = box.querySelector('input');
+          input.focus(); input.select();
+          box.querySelector('.reset-copy-btn').addEventListener('click', async () => {
+            input.select();
+            try{ await navigator.clipboard.writeText(data.url); }catch(e){ document.execCommand('copy'); }
+          });
+          box.querySelector('.reset-close-btn').addEventListener('click', () => { box.hidden = true; });
+        }catch(e){
+          alert('حصل خطأ في الاتصال، جرّب تاني.');
+        }finally{
+          btn.disabled = false;
+          btn.textContent = 'لينك استعادة';
+        }
       });
     });
   } catch(e){

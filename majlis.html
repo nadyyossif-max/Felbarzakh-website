@@ -119,6 +119,18 @@
   .field textarea{resize:vertical; min-height:110px; line-height:1.7;}
   .form-error{color:#d98a8a; font-size:.85rem; margin-bottom:14px; display:none;}
   .form-error.show{display:block;}
+  .auth-help{margin-top:14px; text-align:center; font-size:.85rem;}
+  .auth-help a{color:var(--gold-bright); text-decoration:none; border-bottom:1px solid rgba(201,168,118,.35); padding-bottom:2px;}
+  .auth-help a:hover{color:var(--gold);}
+  .verify-banner{display:none; margin-bottom:18px; padding:12px 16px; text-align:center;
+    background:rgba(201,168,118,.13); border:1px solid rgba(201,168,118,.32); border-radius:10px; color:var(--gold-bright); font-size:.84rem; line-height:1.8;}
+  .verify-banner.show{display:block;}
+  .verify-banner a{color:var(--gold-bright); font-weight:700; text-decoration:underline;}
+  .auth-help-note{margin-top:12px; font-size:.83rem; line-height:1.9; color:var(--mist2); background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.22); border-radius:10px; padding:12px 14px;}
+  .auth-help-note[hidden]{display:none;}
+  .forgot-panel{margin-top:16px; padding-top:16px; border-top:1px solid rgba(201,168,118,.18);}
+  .forgot-panel[hidden]{display:none;}
+  .forgot-hint{font-size:.84rem; line-height:1.8; color:var(--mist2); margin-bottom:12px;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
 
   footer{text-align:center; padding:36px 6vw; color:var(--mist2); font-size:.78rem; border-top:1px solid rgba(201,168,118,.15); position:relative; z-index:2;}
@@ -163,6 +175,11 @@
 </div>
 
 <main>
+  <div class="verify-banner" id="verify-banner">
+    بريدك مش متأكد لسه — تقدر تقرا كل حاجة، بس مش هتقدر تكتب أو تعلّق قبل ما تأكده.
+    <a href="/verify">أكّد بريدك من هنا</a>
+  </div>
+
   <div class="majlis-bar">
     <div id="auth-area"></div>
     <button class="btn btn-primary" id="start-discussion-btn">ابدأ نقاشًا</button>
@@ -213,6 +230,37 @@
         <div class="cf-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">دخول</button>
       </form>
+      <p class="auth-help">
+        <a href="#" id="forgot-link">نسيت كلمة المرور؟</a>
+      </p>
+      <div class="forgot-panel" id="forgot-panel" hidden>
+        <p class="forgot-hint">اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة المرور.</p>
+        <div class="field">
+          <label for="forgot-email">البريد الإلكتروني</label>
+          <input type="email" id="forgot-email" autocomplete="email" placeholder="name@example.com">
+        </div>
+        <button type="button" class="btn btn-primary" id="forgot-submit" style="width:100%; justify-content:center;">ابعت الكود</button>
+      </div>
+
+      <div class="forgot-panel" id="forgot-code-panel" hidden>
+        <p class="forgot-hint">حط الكود اللي وصلك على بريدك، واختار كلمة مرور جديدة.</p>
+        <div class="field">
+          <label for="forgot-code">الكود (6 أرقام)</label>
+          <input id="forgot-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:8px; text-align:center; direction:ltr;">
+        </div>
+        <div class="field">
+          <label for="forgot-password">كلمة المرور الجديدة</label>
+          <input type="password" id="forgot-password" autocomplete="new-password" minlength="8">
+        </div>
+        <div class="field">
+          <label for="forgot-password2">تأكيد كلمة المرور</label>
+          <input type="password" id="forgot-password2" autocomplete="new-password" minlength="8">
+        </div>
+        <button type="button" class="btn btn-primary" id="forgot-code-submit" style="width:100%; justify-content:center;">حفظ كلمة المرور</button>
+        <button type="button" class="btn btn-ghost" id="forgot-again" style="width:100%; justify-content:center; margin-top:10px;">مفيش كود؟ ابعت واحد تاني</button>
+      </div>
+
+      <p class="auth-help-note" id="forgot-note" hidden></p>
     </div>
 
     <div class="auth-panel" id="panel-register">
@@ -325,6 +373,9 @@ function renderAuthArea(){
     el.innerHTML = `<button class="btn btn-ghost" id="login-open-btn">تسجيل الدخول / حساب جديد</button>`;
     document.getElementById('login-open-btn').addEventListener('click', () => openAuthModal('login'));
   }
+
+  const banner = document.getElementById('verify-banner');
+  if(banner) banner.classList.toggle('show', !!(currentUser && currentUser.email_verified === 0));
 }
 
 function notifTimeAgo(iso){
@@ -450,6 +501,124 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   }
 });
 
+/* "forgot password": the member types their email, gets a 6-digit code, and
+   sets a new password with it. Two steps, same panel, no dead ends and nobody
+   told to ask anyone: the answer is the same neutral line whether or not the
+   address has an account. */
+(function(){
+  const link = document.getElementById('forgot-link');
+  const panel = document.getElementById('forgot-panel');
+  const codePanel = document.getElementById('forgot-code-panel');
+  const emailInput = document.getElementById('forgot-email');
+  const submitBtn = document.getElementById('forgot-submit');
+  const codeInput = document.getElementById('forgot-code');
+  const passInput = document.getElementById('forgot-password');
+  const pass2Input = document.getElementById('forgot-password2');
+  const codeSubmit = document.getElementById('forgot-code-submit');
+  const againBtn = document.getElementById('forgot-again');
+  const note = document.getElementById('forgot-note');
+
+  function say(text, isError){
+    note.hidden = false;
+    note.textContent = text;
+    note.style.color = isError ? '#d98a8a' : '';
+  }
+
+  async function requestCode(){
+    const email = emailInput.value.trim();
+    note.style.color = '';
+    if(!email){ say('اكتب بريدك الأول.', true); emailInput.focus(); return false; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ say('البريد الإلكتروني مش صحيح.', true); emailInput.focus(); return false; }
+
+    submitBtn.disabled = true;
+    const label = submitBtn.textContent;
+    submitBtn.textContent = 'بنبعت...';
+    try{
+      const res = await fetch(`${API}/password/forgot`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => ({}));
+      say(data.message || 'لو الإيميل ده مسجل عندنا، بعتنالك كود على بريدك.');
+      return true;
+    }catch(err){
+      say('مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.', true);
+      return false;
+    }finally{
+      submitBtn.disabled = false;
+      submitBtn.textContent = label;
+    }
+  }
+
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    panel.hidden = false;
+    codePanel.hidden = true;
+    if(!emailInput.value) emailInput.value = document.getElementById('login-email').value.trim();
+    note.hidden = true;
+    emailInput.focus();
+  });
+
+  emailInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ e.preventDefault(); submitBtn.click(); }
+  });
+
+  submitBtn.addEventListener('click', async () => {
+    const ok = await requestCode();
+    if(!ok) return;
+    panel.hidden = true;
+    codePanel.hidden = false;
+    codeInput.focus();
+  });
+
+  againBtn.addEventListener('click', async () => {
+    const ok = await requestCode();
+    if(ok) say('بعتنالك كود جديد. الكود القديم بقى مش شغال.');
+  });
+
+  codeInput.addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ e.preventDefault(); codeSubmit.click(); }
+  });
+
+  codeSubmit.addEventListener('click', async () => {
+    const email = emailInput.value.trim();
+    const code = codeInput.value.replace(/\D/g, '');
+    const p1 = passInput.value;
+    const p2 = pass2Input.value;
+    note.style.color = '';
+    if(code.length !== 6){ say('الكود 6 أرقام.', true); codeInput.focus(); return; }
+    if(p1.length < 8){ say('كلمة المرور لازم تكون 8 حروف على الأقل.', true); passInput.focus(); return; }
+    if(p1 !== p2){ say('كلمتين المرور مش زي بعض.', true); pass2Input.focus(); return; }
+
+    codeSubmit.disabled = true;
+    const label = codeSubmit.textContent;
+    codeSubmit.textContent = 'بنحفظ...';
+    try{
+      const res = await fetch(`${API}/password/reset-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code, password: p1 })
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){
+        say(data.error || 'الكود مش صح أو انتهت صلاحيته. اطلب كود جديد.', true);
+        return;
+      }
+      codePanel.hidden = true;
+      say('اتغيّرت كلمة المرور، وكل الأجهزة اللي كانت داخلة خرجت. سجّل دخول بكلمة المرور الجديدة.');
+      document.getElementById('login-email').value = email;
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-password').focus();
+    }catch(err){
+      say('مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.', true);
+    }finally{
+      codeSubmit.disabled = false;
+      codeSubmit.textContent = label;
+    }
+  });
+})();
+
 document.getElementById('register-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errEl = document.getElementById('register-error');
@@ -479,6 +648,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     closeAuthModal();
     document.getElementById('register-form').reset();
     if (window.turnstile) window.turnstile.reset(turnstileEl);
+    if(data.verification_required){ location.href = '/verify'; }
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
     if (window.turnstile) window.turnstile.reset(turnstileEl);
