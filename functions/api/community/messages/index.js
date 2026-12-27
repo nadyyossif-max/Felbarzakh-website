@@ -8,6 +8,7 @@ import {
   ensureChatSchema, json, writableMember, getOrCreateThread, insertMessage,
   cleanBody, overRateLimit, notifyRecipient,
 } from '../_lib/chat.js';
+import { sendMessageAlert, markLookingAt } from '../_lib/dm-alerts.js';
 
 export async function onRequestGet(context) {
   const { request, env } = context;
@@ -85,6 +86,22 @@ export async function onRequestPost(context) {
   const message = await insertMessage(db, thread.id, user.id, cleaned.body);
   if (context.waitUntil) context.waitUntil(notifyRecipient(db, target.member.id, user.username));
   else await notifyRecipient(db, target.member.id, user.username);
+
+  // Sending into a conversation is being in it.
+  await markLookingAt(db, user.id, thread.id);
+
+  // The bell above only rings inside the site. This one reaches the member who
+  // is not here: one short email, at most one per window, none at all while
+  // they are already reading the conversation.
+  const alert = sendMessageAlert(env, db, {
+    threadId: thread.id,
+    toUserId: target.member.id,
+    fromUsername: user.username,
+    body: cleaned.body,
+    requestUrl: request.url,
+  });
+  if (context.waitUntil) context.waitUntil(alert);
+  else await alert;
 
   return json(
     {

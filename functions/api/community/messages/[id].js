@@ -11,6 +11,7 @@ import {
   ensureChatSchema, json, threadForMember, partnerId, insertMessage,
   cleanBody, overRateLimit, notifyRecipient, THREAD_PAGE_SIZE,
 } from '../_lib/chat.js';
+import { sendMessageAlert, markLookingAt } from '../_lib/dm-alerts.js';
 
 export async function onRequestGet(context) {
   const { request, params, env } = context;
@@ -32,6 +33,11 @@ export async function onRequestGet(context) {
 
   const url = new URL(request.url);
   const after = parseInt(url.searchParams.get('after') || '', 10);
+
+  // The open conversation asks for new lines every 15 seconds and says whether
+  // the page is actually in front of the member. That is the signal the email
+  // alert reads to stay quiet while somebody is already reading.
+  if (url.searchParams.get('visible') === '1') await markLookingAt(db, user.id, thread.id);
 
   let messages;
   if (after > 0) {
@@ -89,6 +95,20 @@ export async function onRequestPost(context) {
   if (context.waitUntil) context.waitUntil(notifyRecipient(db, otherId, user.username));
   else await notifyRecipient(db, otherId, user.username);
 
+  // Writing into a conversation is being in it, so the writer is not emailed
+  // about anything that arrives here next.
+  await markLookingAt(db, user.id, thread.id);
+
+  const alert = sendMessageAlert(env, db, {
+    threadId: thread.id,
+    toUserId: otherId,
+    fromUsername: user.username,
+    body: cleaned.body,
+    requestUrl: request.url,
+  });
+  if (context.waitUntil) context.waitUntil(alert);
+  else await alert;
+
   return json({ thread_id: thread.id, message }, 201);
 }
 
@@ -103,6 +123,10 @@ export async function onRequestPatch(context) {
 
   const thread = await threadForMember(db, params.id, user.id);
   if (!thread) return json({ error: 'المحادثة مش موجودة.' }, 404);
+
+  // Marking the other member's lines as read only happens from the open
+  // conversation, so it counts as looking at it.
+  await markLookingAt(db, user.id, thread.id);
 
   const result = await db.prepare(
     "UPDATE dm_messages SET read_at = datetime('now') WHERE thread_id = ? AND sender_id != ? AND read_at IS NULL"

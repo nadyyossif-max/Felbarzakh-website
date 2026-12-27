@@ -38,6 +38,10 @@
   .threshold span{font-size:.7rem; letter-spacing:3px; color:var(--gold-dim);}
   .page-head h1{font-size:1.9rem; margin-bottom:10px;}
   .page-head p{color:var(--mist2); line-height:1.9; max-width:560px;}
+  .alert-toggle{display:inline-flex; align-items:center; gap:8px; margin-top:14px; font-size:.82rem;
+    color:var(--mist2); cursor:pointer; user-select:none;}
+  .alert-toggle input{accent-color:var(--gold); width:15px; height:15px; cursor:pointer;}
+  .alert-toggle.busy{opacity:.55;}
 
   .btn{display:inline-flex; align-items:center; gap:8px; padding:11px 22px; border-radius:2px; border:none; cursor:pointer; font-family:'Cairo'; font-size:.86rem; transition:opacity .3s; text-decoration:none;}
   .btn-primary{background:var(--gold); color:#111; font-weight:700;}
@@ -215,6 +219,10 @@ function renderShell(){
       <div class="threshold"><span>خاص</span></div>
       <h1>الرسائل</h1>
       <p>رسائل خاصة بينك وبين أي عضو في مجلس البرزخ. مفيش حد تالت يقدر يقراها.</p>
+      <label class="alert-toggle" id="alert-toggle-wrap" hidden>
+        <input type="checkbox" id="alert-toggle">
+        <span>ابعتلي إيميل لما حد يبعتلي رسالة</span>
+      </label>
     </div>
     <div class="chat-shell" id="chat-shell">
       <section class="chat-list" aria-label="المحادثات">
@@ -443,8 +451,12 @@ function renderMessages(messages, append){
   box.scrollTop = box.scrollHeight;
 }
 
+function chatVisible(){
+  return document.visibilityState !== 'hidden' ? '?visible=1' : '';
+}
+
 async function openConversation(threadId){
-  const { ok, data } = await api(`/messages/${threadId}`);
+  const { ok, data } = await api(`/messages/${threadId}${chatVisible()}`);
   if(!ok){
     showError(data.error || 'مش قادر أفتح المحادثة.');
     return;
@@ -543,12 +555,44 @@ async function sendMessage(){
   await loadThreads();
 }
 
+/* ---------- email alerts ---------- */
+
+// The switch for the email that goes out when somebody writes to you. The link
+// at the bottom of that email does the same thing without signing in.
+async function loadAlertSetting(){
+  const wrap = document.getElementById('alert-toggle-wrap');
+  const box = document.getElementById('alert-toggle');
+  if(!wrap || !box) return;
+  const { ok, data } = await api('/alert-settings');
+  if(!ok) return;
+  box.checked = !!data.enabled;
+  wrap.hidden = false;
+  box.addEventListener('change', async () => {
+    wrap.classList.add('busy');
+    const want = box.checked;
+    const res = await api('/alert-settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: want }),
+    });
+    wrap.classList.remove('busy');
+    if(!res.ok){
+      box.checked = !want;
+      showError(res.data.error || 'الحفظ ماحصلش، جرب تاني.');
+      return;
+    }
+    box.checked = !!res.data.enabled;
+    hideError();
+  });
+}
+
 /* ---------- polling ---------- */
 
 async function pollOnce(){
   if(!me) return;
   if(active && active.id){
-    const { ok, data } = await api(`/messages/${active.id}?after=${lastMessageId}`);
+    const visible = document.visibilityState !== 'hidden';
+    const { ok, data } = await api(`/messages/${active.id}?after=${lastMessageId}${visible ? '&visible=1' : ''}`);
     if(ok && data.messages && data.messages.length){
       const incoming = data.messages.filter(m => m.sender_id !== me.id);
       lastMessageId = data.messages[data.messages.length - 1].id;
@@ -589,6 +633,7 @@ async function init(){
   }
 
   renderShell();
+  loadAlertSetting();
   await loadThreads();
 
   const wanted = new URLSearchParams(window.location.search).get('u');

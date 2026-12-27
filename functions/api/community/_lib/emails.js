@@ -76,3 +76,43 @@ function htmlBody(subject, text, code, link) {
   ${lines}
 </div>`;
 }
+
+/* ------------------------------------------------- a private message arrived */
+
+// The alert for a new private message. It says who wrote and shows one line of
+// what they wrote — never the whole message, never the sender's address — and
+// carries the one link that matters plus a way to stop these alerts.
+export function dmAlertEmail({ username, fromUsername, preview, url, optOutUrl, siteUrl }) {
+  const subject = `رسالة جديدة من ${fromUsername} | مجلس البرزخ`;
+  const text = [
+    `أهلًا ${username}،`,
+    '',
+    `${fromUsername} بعتلك رسالة في مجلس البرزخ:`,
+    `«${preview}»`,
+    '',
+    `افتح المحادثة ورد عليه: ${url}`,
+    '',
+    `وصلتك الرسالة دي لأنك مفعّل إشعارات الرسائل في مجلس البرزخ.`,
+    `لو مش عايز الإشعارات دي، اضغط هنا وهتقف على طول: ${optOutUrl}`,
+    '',
+    siteUrl,
+  ].join('\n');
+  return { subject, text, html: alertHtml({ subject, username, fromUsername, preview, url, optOutUrl }) };
+}
+
+function alertHtml({ subject, username, fromUsername, preview, url, optOutUrl }) {
+  const esc = (s) => String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  return `<div dir="rtl" style="font-family:Arial,'Segoe UI',Tahoma,sans-serif;font-size:16px;line-height:1.9;color:#222;max-width:520px;margin:0 auto;padding:4px">
+  <div style="font-size:13px;color:#8a734f;margin-bottom:12px">مجلس البرزخ</div>
+  <div style="font-size:19px;font-weight:700;margin-bottom:10px">${esc(subject)}</div>
+  <div style="margin:0 0 14px">أهلًا ${esc(username)}، <b>${esc(fromUsername)}</b> بعتلك رسالة:</div>
+  <div style="border-right:3px solid #c9a876;background:#faf7f1;padding:12px 14px;margin:0 0 20px;border-radius:6px;color:#333">«${esc(preview)}»</div>
+  <div style="margin:0 0 22px"><a href="${esc(url)}" style="display:inline-block;background:#c9a876;color:#111;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700">افتح المحادثة</a></div>
+  <div style="font-size:13px;line-height:1.8;color:#777;border-top:1px solid #eee;padding-top:12px">
+    وصلتك الرسالة دي لأنك مفعّل إشعارات الرسائل في مجلس البرزخ.<br>
+    <a href="${esc(optOutUrl)}" style="color:#8a734f">إيقاف الإشعارات دي</a>
+  </div>
+</div>`;
+}
