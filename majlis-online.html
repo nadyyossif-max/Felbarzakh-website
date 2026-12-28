@@ -84,6 +84,16 @@
     .member-name{font-size:.9rem;}
     .member-meta{font-size:.73rem;}
   }
+
+  /* A long unbroken string (a pasted link, a wall of letters) must wrap inside
+     its box instead of pushing the page sideways on a phone. */
+  .post-card, .post-card h3, .post-card p, .post-body, #post-title, #post-body,
+  .comment-body, .comment-text, .bubble, .msg, .msg-text, .msg-body, .entry,
+  .entry-title, .entry-note, .profile-bio, .member-card, .member-name,
+  .security-note, .chat-list-title, #room-messages, #chat-messages {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 </style>
 <script src="/presence.js" defer></script>
 </head>
