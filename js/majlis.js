@@ -76,6 +76,10 @@ function showBotCheckStall(el, code){
   line.className = 'bot-check-stall';
   if(code){
     line.appendChild(document.createTextNode('التحقق من إنك مش روبوت مش شغال على الجهاز ده. '));
+    const codeEl = document.createElement('span');
+    codeEl.className = 'bot-check-code';
+    codeEl.textContent = 'كود ' + code + ' ';
+    line.appendChild(codeEl);
   }
   const link = document.createElement('a');
   link.href = '#';
