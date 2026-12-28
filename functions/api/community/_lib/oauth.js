@@ -45,20 +45,6 @@ export async function providerConfig(env, provider) {
       extra: { access_type: 'online', prompt: 'select_account' },
     };
   }
-  if (provider === 'facebook') {
-    const id = await setting(env, 'FACEBOOK_APP_ID');
-    const secret = await setting(env, 'FACEBOOK_APP_SECRET');
-    if (!id || !secret) return null;
-    return {
-      id,
-      secret,
-      authorize: 'https://www.facebook.com/v19.0/dialog/oauth',
-      scope: 'email',
-      token: 'https://graph.facebook.com/v19.0/oauth/access_token',
-      profile: 'https://graph.facebook.com/me?fields=id,name,email',
-      extra: {},
-    };
-  }
   return null;
 }
 
