@@ -38,6 +38,8 @@
       ledeEl.textContent = 'بعتنالك كود 6 أرقام على ' + (user.email || 'بريدك') + '. ' +
         'حطه هنا وهيبقى تقدر تكتب وتعلّق في المجلس. الكود صالح ربع ساعة.';
       form.classList.remove('hidden');
+      const spamHint = document.getElementById('spam-hint');
+      if(spamHint) spamHint.hidden = false;
       codeInput.focus();
     })
     .catch(() => needLogin());
