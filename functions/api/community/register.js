@@ -3,7 +3,8 @@
 // Completely separate from functions/api/auth.js (Decap CMS / GitHub OAuth) —
 // does not touch it, does not share any state with it.
 import { hashPassword, randomToken, sessionCookie } from './_lib/crypto.js';
-import { verifyTurnstile } from './_lib/turnstile.js';
+import { verifyTurnstileDetailed } from './_lib/turnstile.js';
+import { tooMany, note } from './_lib/limits.js';
 import { ensureRecoverySchema, issueCode } from './_lib/recovery.js';
 import { mailConfigured, sendMail } from './_lib/mail.js';
 import { notifyMailFailure, recordMailFailureRow } from './_lib/mail-alerts.js';
@@ -11,6 +12,7 @@ import { verifyCodeEmail } from './_lib/emails.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_\u0600-\u06FF]{3,24}$/;
 const SESSION_DAYS = 30;
+const FALLBACK_PER_IP_PER_HOUR = 5;
 
 export async function onRequestPost(context) {
   const { request, env } = context;
@@ -25,9 +27,27 @@ export async function onRequestPost(context) {
 
   const turnstileToken = body.turnstile_token;
   const remoteIp = request.headers.get('CF-Connecting-IP');
-  const humanVerified = await verifyTurnstile(turnstileToken, env.TURNSTILE_SECRET_KEY, remoteIp);
-  if (!humanVerified) {
-    return json({ error: 'تحقق الحماية من البوتات فشل، حاول تاني.' }, 403);
+  const check = await verifyTurnstileDetailed(turnstileToken, env.TURNSTILE_SECRET_KEY, remoteIp);
+
+  // The check failing is not always the person's fault. When Cloudflare itself
+  // could not be asked, or when the widget broke on their device (the browser
+  // says so, with the code Turnstile gave it), the account is still created:
+  // it starts unverified, so nothing can be written until the code sent to
+  // their address is entered, and one address gets only a few tries an hour.
+  // A token Cloudflare actually rejected is never waved through.
+  let botCheckFallback = null;
+  if (!check.ok) {
+    const clientCode = String(body.turnstile_error || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+    const mayFallBack = check.reason === 'unreachable' || (check.reason === 'no-token' && !!clientCode);
+    if (!mayFallBack) {
+      return json({ error: 'تحقق الحماية من البوتات فشل، حاول تاني.' }, 403);
+    }
+    const ipBucket = `register:ip:${remoteIp || 'unknown'}`;
+    if (await tooMany(db, ipBucket, FALLBACK_PER_IP_PER_HOUR, 3600)) {
+      return json({ error: 'محاولات كتير من هنا. استنى شوية وجرب تاني.' }, 429);
+    }
+    botCheckFallback = { reason: check.reason, code: clientCode || (check.codes || []).join(',') || 'none', bucket: ipBucket };
+    console.error('bot check fallback', check.reason, botCheckFallback.code);
   }
 
   const username = (body.username || '').trim();
@@ -50,6 +70,10 @@ export async function onRequestPost(context) {
   if (existing) {
     return json({ error: 'اسم المستخدم أو البريد الإلكتروني مستخدم بالفعل.' }, 409);
   }
+
+  // Counted here, not on arrival: a typo in the username must not eat the
+  // few tries an hour that this path allows.
+  if (botCheckFallback) await note(db, botCheckFallback.bucket);
 
   const { hash, salt } = await hashPassword(password);
 
@@ -95,7 +119,7 @@ export async function onRequestPost(context) {
   }
 
   // Tell the admin(s) about the new account. Never blocks or breaks registration.
-  const alertPromise = alertAdmins(env, db, username);
+  const alertPromise = alertAdmins(env, db, username, botCheckFallback);
   if (context.waitUntil) context.waitUntil(alertPromise); else await alertPromise;
 
   return json(
@@ -111,6 +135,7 @@ export async function onRequestPost(context) {
       },
       verification_required: needsVerification,
       code_sent: needsVerification ? codeSent : true,
+      bot_check_skipped: !!botCheckFallback,
     },
     201,
     { 'Set-Cookie': sessionCookie(token, SESSION_DAYS * 86400) }
@@ -131,10 +156,20 @@ async function sendVerificationCode(env, db, userId, username, email) {
 
 // In-app bell notification for every admin + optional Telegram message
 // (only sent if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID are set in Cloudflare).
-async function alertAdmins(env, db, username) {
+async function alertAdmins(env, db, username, botCheckFallback) {
   try {
     const admins = await db.prepare('SELECT id FROM users WHERE is_admin = 1').all();
-    const message = `مستخدم جديد سجّل في مجلس البرزخ: ${username}`;
+    let message = `مستخدم جديد سجّل في مجلس البرزخ: ${username}`;
+    if (botCheckFallback) {
+      // Why the bot check did not answer, capped so a device that always fails
+      // cannot flood the admin's bell. The plain new-member line still goes out.
+      const alertBucket = 'register:fallback-alert';
+      const capped = await tooMany(db, alertBucket, 3, 3600);
+      if (!capped) {
+        await note(db, alertBucket);
+        message += ` — دخل من غير تحقق البوتات (${botCheckFallback.reason} / ${botCheckFallback.code})`;
+      }
+    }
     for (const a of admins.results || []) {
       // 'new_user' first; falls back to an already-used type in case the table restricts type values.
       for (const type of ['new_user', 'badge']) {

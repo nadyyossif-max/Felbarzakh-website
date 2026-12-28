@@ -11,6 +11,8 @@ const CATEGORIES = ['نقاش', 'اقتراح حلقة', 'مناقشة حلقة'
 const TURNSTILE_SITEKEY = '0x4AAAAAAENYjaN9og0O07j5';
 const BOT_CHECK_IDS = ['login-turnstile', 'register-turnstile', 'forgot-turnstile'];
 const botChecks = new Map(); // container element -> widget id
+const botCheckErrors = new Map(); // container element -> the code Turnstile gave
+const botCheckRetried = new Set(); // containers that already had one free retry
 let botCheckWatch = null;
 
 function botCheckReady(){
@@ -31,9 +33,29 @@ function drawBotCheck(el){
   if(!el || botChecks.has(el) || !onScreen(el) || !botCheckReady()) return;
   el.textContent = '';
   try{
-    botChecks.set(el, window.turnstile.render(el, { sitekey: TURNSTILE_SITEKEY, language: 'ar' }));
+    const id = window.turnstile.render(el, {
+      sitekey: TURNSTILE_SITEKEY,
+      language: 'ar',
+      'error-callback': (code) => onBotCheckError(el, code),
+      'timeout-callback': () => onBotCheckError(el, 'timeout')
+    });
+    botChecks.set(el, id);
     watchBotCheck(el);
   }catch(e){}
+}
+
+// Cloudflare's own failure, not a stuck spinner: the widget says so and stops.
+// One silent retry first, because most of these clear on a second try; after
+// that the person is told, and offered the way forward.
+function onBotCheckError(el, code){
+  if(!el) return;
+  botCheckErrors.set(el, String(code || 'error'));
+  if(!botCheckRetried.has(el)){
+    botCheckRetried.add(el);
+    setTimeout(() => { dropBotCheck(el); drawBotCheck(el); }, 1500);
+    return;
+  }
+  showBotCheckStall(el, String(code || ''));
 }
 
 // A check that has not answered in this long is stuck. Offer the way out
@@ -46,19 +68,40 @@ function watchBotCheck(el){
   }, 12000);
 }
 
-function showBotCheckStall(el){
-  if(!el || el.querySelector('.bot-check-stall')) return;
+function showBotCheckStall(el, code){
+  if(!el) return;
+  const existing = el.querySelector('.bot-check-stall');
+  if(existing) return;
   const line = document.createElement('p');
   line.className = 'bot-check-stall';
+  if(code){
+    line.appendChild(document.createTextNode('التحقق من إنك مش روبوت مش شغال على الجهاز ده. '));
+  }
   const link = document.createElement('a');
   link.href = '#';
-  link.textContent = 'التحقق واقف؟ دوس هنا لإعادة المحاولة';
+  link.textContent = code ? 'جرّب تاني' : 'التحقق واقف؟ دوس هنا لإعادة المحاولة';
   link.addEventListener('click', (e) => {
     e.preventDefault();
     dropBotCheck(el);
+    botCheckRetried.delete(el);
     drawBotCheck(el);
   });
   line.appendChild(link);
+  // Only the register form has somewhere to go without the check: the account
+  // it makes starts unverified, so nothing can be written from it until the
+  // code on the address is entered.
+  if(code && el.id === 'register-turnstile'){
+    line.appendChild(document.createTextNode(' أو '));
+    const skip = document.createElement('a');
+    skip.href = '#';
+    skip.textContent = 'سجّل من غير التحقق';
+    skip.addEventListener('click', (e) => {
+      e.preventDefault();
+      const form = document.getElementById('register-form');
+      if(form) form.requestSubmit();
+    });
+    line.appendChild(skip);
+  }
   el.appendChild(line);
 }
 
@@ -489,7 +532,8 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
   const password = document.getElementById('register-password').value;
   const turnstileEl = document.getElementById('register-turnstile');
   const turnstile_token = botCheckToken(turnstileEl);
-  if (!turnstile_token) {
+  const turnstile_error = botCheckErrors.get(turnstileEl) || '';
+  if (!turnstile_token && !turnstile_error) {
     errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show');
     if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
     return;
@@ -498,7 +542,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     const res = await fetch(`${API}/register`, {
       method: 'POST', credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, email, password, turnstile_token })
+      body: JSON.stringify({ username, email, password, turnstile_token, turnstile_error: turnstile_error || undefined })
     });
     const data = await res.json();
     if(!res.ok){
