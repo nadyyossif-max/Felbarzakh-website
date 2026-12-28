@@ -81,6 +81,14 @@ async function migrate(db) {
   if (added) {
     await db.prepare("UPDATE users SET email_verified = 1, email_verified_at = datetime('now')").run();
   }
+
+  // Whether the one-time offer to set a password has been answered. It is
+  // recorded so the offer cannot come back after the member waves it away.
+  try {
+    await db.prepare('ALTER TABLE users ADD COLUMN password_prompt_dismissed INTEGER NOT NULL DEFAULT 0').run();
+  } catch (e) {
+    /* column already there */
+  }
 }
 
 export async function sha256Hex(value) {

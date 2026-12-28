@@ -311,6 +311,7 @@ async function fetchSession(){
     currentUser = null;
   }
   renderAuthArea();
+  maybeOfferPassword();
 }
 
 async function logout(){
@@ -343,6 +344,64 @@ document.querySelectorAll('.auth-tab').forEach(b => b.addEventListener('click', 
 const toLogin = document.getElementById('to-login-link');
 if (toLogin) toLogin.addEventListener('click', (e) => { e.preventDefault(); switchAuthTab('login'); });
 document.getElementById('auth-modal-close').addEventListener('click', closeAuthModal);
+
+/* ---------- the one-time offer of a password ----------
+   Shown to a member who came in through Google and has no password of his own,
+   never to someone who already has one, and never a second time: waving it away
+   is recorded on the account, and the card on the profile page is where the
+   choice lives afterwards. */
+let passwordOfferShown = false;
+function maybeOfferPassword(){
+  if(passwordOfferShown) return;
+  if(!currentUser || !currentUser.show_password_prompt) return;
+  const modal = document.getElementById('pw-prompt-modal');
+  if(!modal) return;
+  passwordOfferShown = true;
+  modal.classList.add('open');
+}
+
+(function(){
+  const modal = document.getElementById('pw-prompt-modal');
+  if(!modal) return;
+  const close = () => modal.classList.remove('open');
+  const dismiss = async () => {
+    close();
+    if(currentUser) currentUser.show_password_prompt = false;
+    try{ await fetch(`${API}/password/prompt-dismissed`, { method: 'POST', credentials: 'include' }); }catch(e){}
+  };
+  document.getElementById('pw-prompt-close').addEventListener('click', dismiss);
+  document.querySelector('#pw-prompt-modal .modal-overlay').addEventListener('click', dismiss);
+  document.getElementById('pw-prompt-later').addEventListener('click', dismiss);
+  document.getElementById('pw-prompt-save').addEventListener('click', async () => {
+    const errEl = document.getElementById('pw-prompt-error');
+    const okEl = document.getElementById('pw-prompt-ok');
+    const p1 = document.getElementById('pw-prompt-new');
+    const p2 = document.getElementById('pw-prompt-new2');
+    const btn = document.getElementById('pw-prompt-save');
+    errEl.textContent = ''; errEl.classList.remove('show'); okEl.hidden = true;
+    if(p1.value.length < 8){ errEl.textContent = 'كلمة المرور لازم تكون 8 حروف على الأقل.'; errEl.classList.add('show'); p1.focus(); return; }
+    if(p1.value !== p2.value){ errEl.textContent = 'كلمتين المرور مش زي بعض.'; errEl.classList.add('show'); p2.focus(); return; }
+    btn.disabled = true;
+    try{
+      const res = await fetch(`${API}/password/set`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ new_password: p1.value })
+      });
+      const data = await res.json().catch(() => ({}));
+      if(!res.ok){ errEl.textContent = data.error || 'مش قادرين نحفظ دلوقتي، جرّب تاني.'; errEl.classList.add('show'); return; }
+      if(currentUser){ currentUser.has_password = true; currentUser.show_password_prompt = false; }
+      okEl.textContent = 'اتحفظت. تقدر تدخل بالإيميل وكلمة المرور دي، والدخول بجوجل شغال زي ما هو.';
+      okEl.hidden = false;
+      p1.value = ''; p2.value = '';
+      setTimeout(close, 2200);
+    }catch(e){
+      errEl.textContent = 'مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.'; errEl.classList.add('show');
+    }finally{
+      btn.disabled = false;
+    }
+  });
+})();
 
 /* Coming back from Google with a refusal: say it in the dialog instead of
    leaving the member on a page that looks like nothing happened. */

@@ -156,7 +156,8 @@ export async function getSessionUser(request, db) {
 
   const session = await db.prepare(
     `SELECT s.user_id, s.expires_at, u.username, u.avatar_url, u.bio, u.is_admin, u.is_banned,
-            u.email, u.email_verified, length(u.password_hash) > 0 AS has_password
+            u.email, u.email_verified, length(u.password_hash) > 0 AS has_password,
+            u.oauth_provider, u.password_prompt_dismissed
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`
   ).bind(token).first();
@@ -171,6 +172,11 @@ export async function getSessionUser(request, db) {
     email: session.email,
     email_verified: session.email_verified ? 1 : 0,
     has_password: !!session.has_password,
+    // Offered once, to a member who came in through Google and has no password
+    // of his own. Never to someone who already has one, and never twice.
+    show_password_prompt: !session.has_password
+      && !session.password_prompt_dismissed
+      && !!session.oauth_provider,
     is_admin: !!session.is_admin,
   };
 }

@@ -6,6 +6,7 @@
 // here can lock anyone out, because a member who forgets the password he set
 // signs in with Google and sets a new one.
 import { getSessionUser, hashPassword, verifyPassword } from '../_lib/crypto.js';
+import { ensureRecoverySchema } from '../_lib/recovery.js';
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -38,6 +39,7 @@ export async function onRequestPost(context) {
     return json({ error: 'كلمة المرور طويلة أوي.' }, 400);
   }
 
+  await ensureRecoverySchema(db);
   const row = await db.prepare(
     'SELECT id, password_hash, password_salt FROM users WHERE id = ?'
   ).bind(user.id).first();
@@ -53,7 +55,7 @@ export async function onRequestPost(context) {
   }
 
   const { hash, salt } = await hashPassword(newPassword);
-  await db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?')
+  await db.prepare('UPDATE users SET password_hash = ?, password_salt = ?, password_prompt_dismissed = 1 WHERE id = ?')
     .bind(hash, salt, user.id).run();
 
   return json({ ok: true, has_password: true });

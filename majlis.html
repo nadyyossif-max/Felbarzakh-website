@@ -251,6 +251,28 @@
   </div>
 </div>
 
+<!-- one-time offer of a password, after a first Google sign-in -->
+<div id="pw-prompt-modal" class="modal">
+  <div class="modal-overlay"></div>
+  <div class="modal-box">
+    <button class="modal-close" id="pw-prompt-close">✕</button>
+    <h2 style="font-family:'Amiri',serif; font-size:1.35rem; margin-bottom:10px;">تحب تحط كلمة مرور؟</h2>
+    <p class="auth-help-note" style="margin-top:0; margin-bottom:16px;">الدخول بجوجل شغال دايماً. كلمة المرور اختيارية بس: لو حطيتها تقدر تدخل بالإيميل وكلمة المرور بدل جوجل، ولو نسيتها ادخل بجوجل وحط واحدة جديدة.</p>
+    <div class="field">
+      <label for="pw-prompt-new">كلمة المرور</label>
+      <input type="password" id="pw-prompt-new" autocomplete="new-password" minlength="8">
+    </div>
+    <div class="field">
+      <label for="pw-prompt-new2">تأكيد كلمة المرور</label>
+      <input type="password" id="pw-prompt-new2" autocomplete="new-password" minlength="8">
+    </div>
+    <p class="form-error" id="pw-prompt-error"></p>
+    <p class="auth-help-note" id="pw-prompt-ok" hidden></p>
+    <button class="btn btn-primary" id="pw-prompt-save" style="width:100%; justify-content:center;">حفظ كلمة المرور</button>
+    <button class="btn btn-ghost" id="pw-prompt-later" style="width:100%; justify-content:center; margin-top:10px;">مش دلوقتي</button>
+  </div>
+</div>
+
 <!-- create-post modal -->
 <div id="composer-modal" class="modal">
   <div class="modal-overlay"></div>
