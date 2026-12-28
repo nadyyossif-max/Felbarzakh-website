@@ -31,6 +31,12 @@ export async function onRequestGet(context) {
   const room = await findRoom(db, params.id);
   if (!room) return json({ error: 'الغرفة مش موجودة.' }, 404);
 
+  // A closed room is history. The member who opened it can still read it and
+  // the owner can look at anything; for everyone else it is gone.
+  if (room.closed_at && !user.is_admin && Number(room.created_by) !== Number(user.id)) {
+    return json({ error: 'الغرفة دي مقفولة.' }, 403);
+  }
+
   const url = new URL(request.url);
   const before = parseInt(url.searchParams.get('before') || '', 10);
   const after = parseInt(url.searchParams.get('after') || '', 10);
