@@ -12,6 +12,7 @@
 //
 // DELETE { save_id } -> removes any of the current user's saved items.
 // GET    ?username=<name> -> list that user's saved items publicly (no login needed, read-only).
+//        The note text is returned only to the member it belongs to.
 //        (no username, logged in)          -> list the current user's own saved items.
 import { getSessionUser, unverifiedResponse } from './_lib/crypto.js';
 import { cleanUrl } from './_lib/urls.js';
@@ -123,6 +124,11 @@ export async function onRequestGet(context) {
   const url = new URL(request.url);
   const usernameParam = url.searchParams.get('username');
 
+  // Who is asking decides what comes back: the notebook is readable by anyone,
+  // but a note the member wrote for himself is his own and never leaves with
+  // someone else's copy of his notebook.
+  const viewer = await getSessionUser(request, db);
+
   let userId;
   if (usernameParam) {
     const targetUser = await db.prepare(
@@ -131,10 +137,10 @@ export async function onRequestGet(context) {
     if (!targetUser) return json({ error: 'المستخدم غير موجود.' }, 404);
     userId = targetUser.id;
   } else {
-    const user = await getSessionUser(request, db);
-    if (!user) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
-    userId = user.id;
+    if (!viewer) return json({ error: 'لازم تسجل دخول الأول.' }, 401);
+    userId = viewer.id;
   }
+  const isOwner = !!viewer && viewer.id === userId;
 
   const { results } = await db.prepare(
     `SELECT s.id, s.target_type, s.target_id, s.title, s.url, s.note, s.created_at,
@@ -147,7 +153,10 @@ export async function onRequestGet(context) {
      ORDER BY s.id DESC`
   ).bind(userId).all();
 
-  return json({ saves: results });
+  // Titles and links stay public; the note is private to its owner.
+  const visible = isOwner ? results : results.map((row) => ({ ...row, note: null }));
+
+  return json({ saves: visible });
 }
 
 function json(data, status = 200) {

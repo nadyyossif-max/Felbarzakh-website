@@ -162,6 +162,7 @@ async function init(){
       <div class="threshold"><span>مساحة شخصية</span></div>
       <h1>دفتر البرزخ${isOwnNotebook ? '' : ` — ${escapeHTML(viewingUsername)}`}</h1>
       <p>مكان هادئ يُحتفظ فيه بالأفكار، الأسئلة، الاقتباسات، والروابط اللي تستاهل الرجوع لها${isOwnNotebook ? '' : '.'}${isOwnNotebook ? ' — مع ملاحظة بسيطة لو حبيت.' : ''}</p>
+      <p class="notebook-visibility">العناوين والروابط في الدفتر ظاهرة لأي حد يفتح الصفحة. الملاحظة اللي بتكتبها تحت بتظهرلك إنت بس.</p>
     </div>
 
     ${isOwnNotebook ? `
@@ -178,7 +179,7 @@ async function init(){
           </div>
           <div class="field"><label>العنوان / النص</label><input type="text" id="add-title" required maxlength="200"></div>
           <div class="field" id="field-url" style="display:none;"><label>الرابط (اختياري)</label><input type="url" id="add-url" placeholder="https://..."></div>
-          <div class="field"><label>ملاحظتك (اختياري)</label><textarea id="add-note" maxlength="500" placeholder="مثلًا: حفظت الفكرة دي لأني عايز أبحث أكتر في..."></textarea></div>
+          <div class="field"><label>ملاحظتك (اختياري — بتظهرلك إنت بس)</label><textarea id="add-note" maxlength="500" placeholder="مثلًا: حفظت الفكرة دي لأني عايز أبحث أكتر في..."></textarea></div>
           <button type="submit" class="btn btn-primary">حفظ في الدفتر</button>
         </form>
       </div>

@@ -27,5 +27,15 @@ export async function onRequest(context) {
       console.error('schema check failed', e && e.message);
     }
   }
-  return context.next();
+  const response = await context.next();
+  // Everything under here answers about a person: his session, his notebook,
+  // his messages. None of it belongs in a cache, a shared proxy, or a history
+  // entry someone else can read back.
+  try {
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'no-store');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  } catch (e) {
+    return response;
+  }
 }

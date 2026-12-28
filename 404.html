@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الصفحة مش موجودة | في البرزخ</title>
+<meta name="description" content="الصفحة اللي بتدور عليها مش موجودة في موقع في البرزخ.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/images/logo.jpg">
+<link rel="preload" href="/fonts/amiri-700-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/cairo-400-arabic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+  :root{
+    --black:#050505; --panel:#0e0e0e; --gold:#c9a876; --gold-bright:#e0c496; --gold-dim:#8a734f;
+    --mist2:#b8b3a8; --text:#ece7dc;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:'Cairo',sans-serif; min-height:100vh; color:var(--text);
+    background:radial-gradient(ellipse 1100px 640px at 50% -10%, var(--panel) 0%, var(--black) 68%) var(--black);
+    display:flex; flex-direction:column;}
+  nav{display:flex; justify-content:space-between; align-items:center; padding:16px 6vw;
+    border-bottom:1px solid rgba(201,168,118,.15); background:rgba(5,5,5,.92);}
+  nav .brand img{height:34px; width:auto; display:block;}
+  nav a.back{color:var(--gold-bright); text-decoration:none; font-size:.85rem;}
+  nav a.back:hover{color:var(--gold);}
+  main{flex:1; display:flex; align-items:center; justify-content:center; padding:48px 6vw 72px;}
+  .card{width:100%; max-width:560px; background:rgba(14,14,14,.9); border:1px solid rgba(201,168,118,.22);
+    border-radius:18px; padding:34px 30px 30px; box-shadow:0 30px 80px rgba(0,0,0,.6); text-align:center;}
+  .eyebrow{display:inline-block; font-size:.72rem; letter-spacing:.18em; color:var(--gold-dim);
+    border:1px solid rgba(201,168,118,.3); border-radius:999px; padding:4px 12px; margin-bottom:16px;}
+  h1{font-family:'Amiri',serif; font-weight:700; font-size:1.9rem; line-height:1.6; margin-bottom:12px;}
+  p{color:var(--mist2); font-size:.92rem; line-height:1.9;}
+  .links{display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:26px;}
+  .links a{padding:11px 20px; border:1px solid rgba(201,168,118,.4); border-radius:8px;
+    color:var(--gold-bright); text-decoration:none; font-size:.9rem;}
+  .links a:hover{border-color:var(--gold); color:var(--gold);}
+  footer{text-align:center; padding:26px 6vw; color:var(--mist2); font-size:.76rem;
+    border-top:1px solid rgba(201,168,118,.15);}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand"><img src="/images/logo.jpg" alt="في البرزخ"></div>
+  <div style="display:flex; align-items:center; gap:22px;">
+    <a href="/majlis" class="back">مجلس البرزخ</a>
+    <a href="/" class="back">→ الرئيسية</a>
+  </div>
+</nav>
+
+<main>
+  <div class="card">
+    <div class="eyebrow">٤٠٤</div>
+    <h1>الصفحة دي مش موجودة</h1>
+    <p>يمكن الرابط قديم، أو فيه حرف غلط. من هنا تقدر ترجع للحتة اللي بتدور عليها.</p>
+    <div class="links">
+      <a href="/">الرئيسية</a>
+      <a href="/majlis">مجلس البرزخ</a>
+      <a href="/articles">المقالات</a>
+      <a href="/episodes">الحلقات</a>
+    </div>
+  </div>
+</main>
+
+<footer>© ٢٠٢٦ في البرزخ — جميع الأفكار محفوظة لصاحبها</footer>
+</body>
+</html>
