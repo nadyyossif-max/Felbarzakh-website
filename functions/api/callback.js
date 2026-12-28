@@ -11,6 +11,22 @@ export async function onRequest(context) {
     return new Response('لا يوجد كود تفويض (code) من GitHub.', { status: 400 });
   }
 
+  // The secret can live in the project's environment or in the app_config
+  // table. Reading both means the value can be set without rewriting every
+  // other variable on the project.
+  let clientSecret = String(env.GITHUB_CLIENT_SECRET || '').trim();
+  if (!clientSecret && env.DB) {
+    try {
+      const row = await env.DB.prepare("SELECT value FROM app_config WHERE key = 'GITHUB_CLIENT_SECRET'").first();
+      if (row && row.value) clientSecret = String(row.value).trim();
+    } catch (e) {
+      /* no table yet: fall through to the error below */
+    }
+  }
+  if (!clientSecret) {
+    return new Response('تسجيل الدخول بالجيت هاب مش مظبوط على السيرفر لسه (client secret ناقص).', { status: 500 });
+  }
+
   const tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
     method: 'POST',
     headers: {
@@ -19,7 +35,7 @@ export async function onRequest(context) {
     },
     body: JSON.stringify({
       client_id: env.GITHUB_CLIENT_ID,
-      client_secret: env.GITHUB_CLIENT_SECRET,
+      client_secret: clientSecret,
       code,
     }),
   });
