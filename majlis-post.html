@@ -47,7 +47,9 @@
   #post-title{font-size:clamp(1.6rem, 4vw, 2.2rem); line-height:1.5; margin-bottom:22px;}
   #post-body{color:var(--text); line-height:2; font-size:1.02rem; white-space:pre-wrap; margin-bottom:28px;}
 
-  .post-actions{display:flex; align-items:center; gap:14px; padding:18px 0; border-top:1px solid rgba(201,168,118,.15); border-bottom:1px solid rgba(201,168,118,.15); margin-bottom:36px;}
+  .post-actions{display:flex; align-items:center; gap:10px 14px; flex-wrap:wrap; padding:18px 0; border-top:1px solid rgba(201,168,118,.15); border-bottom:1px solid rgba(201,168,118,.15); margin-bottom:36px; max-width:100%;}
+  .post-actions > *{min-width:0;}
+  .reaction-bar{display:flex; flex-wrap:wrap; gap:2px; min-width:0;}
   .icon-btn{display:inline-flex; align-items:center; gap:7px; background:none; border:none; color:var(--mist2); font-family:'Cairo'; font-size:.88rem; cursor:pointer; padding:6px 10px; border-radius:20px; transition:color .25s, background .25s;}
   .icon-btn svg{width:16px; height:16px;}
   .icon-btn:hover{color:var(--gold-bright); background:rgba(201,168,118,.08);}
