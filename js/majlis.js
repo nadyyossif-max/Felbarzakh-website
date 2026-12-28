@@ -340,7 +340,32 @@ function switchAuthTab(tab){
   syncBotChecks();
 }
 document.querySelectorAll('.auth-tab').forEach(b => b.addEventListener('click', () => switchAuthTab(b.dataset.tab)));
+const toLogin = document.getElementById('to-login-link');
+if (toLogin) toLogin.addEventListener('click', (e) => { e.preventDefault(); switchAuthTab('login'); });
 document.getElementById('auth-modal-close').addEventListener('click', closeAuthModal);
+
+/* Coming back from Google with a refusal: say it in the dialog instead of
+   leaving the member on a page that looks like nothing happened. */
+(function(){
+  const params = new URLSearchParams(location.search);
+  const reason = params.get('oauth');
+  if(!reason) return;
+  const lines = {
+    'not-configured': 'الدخول بجوجل مش متاح دلوقتي.',
+    'state': 'خلصت صلاحية المحاولة، جرب تاني.',
+    'token': 'جوجل موافقش على الطلب، جرب تاني.',
+    'no-email': 'جوجل مبعتش بريد مؤكد، فمقدرناش نعرف حسابك.',
+    'banned': 'الحساب ده موقوف.',
+    'account': 'حصلت مشكلة في فتح الحساب، جرب تاني.'
+  };
+  openAuthModal('login');
+  const errEl = document.getElementById('login-error');
+  errEl.textContent = lines[reason] || 'الدخول بجوجل مكملش، جرب تاني.';
+  errEl.classList.add('show');
+  params.delete('oauth');
+  const q = params.toString();
+  history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+})();
 document.querySelector('#auth-modal .modal-overlay').addEventListener('click', closeAuthModal);
 
 document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -527,50 +552,6 @@ function showCodeSendFailure(){
   line.textContent = 'مقدرناش نبعت الكود دلوقتي — اضغط «أكّد بريدك من هنا» واطلب كود جديد.';
 }
 
-document.getElementById('register-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const errEl = document.getElementById('register-error');
-  errEl.classList.remove('show');
-  const username = document.getElementById('register-username').value.trim();
-  const email = document.getElementById('register-email').value.trim();
-  const password = document.getElementById('register-password').value;
-  const turnstileEl = document.getElementById('register-turnstile');
-  const turnstile_token = botCheckToken(turnstileEl);
-  const turnstile_error = botCheckErrors.get(turnstileEl) || '';
-  if (!turnstile_token && !turnstile_error) {
-    errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show');
-    if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
-    return;
-  }
-  try{
-    const res = await fetch(`${API}/register`, {
-      method: 'POST', credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, email, password, turnstile_token, turnstile_error: turnstile_error || undefined })
-    });
-    const data = await res.json();
-    if(!res.ok){
-      errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show');
-      resetBotCheck(turnstileEl);
-      return;
-    }
-    currentUser = data.user;
-    renderAuthArea();
-    closeAuthModal();
-    document.getElementById('register-form').reset();
-    resetBotCheck(turnstileEl);
-    if(data.verification_required){
-      if(data.code_sent === false){
-        showCodeSendFailure();
-      } else {
-        location.href = '/verify';
-      }
-    }
-  } catch(e){
-    errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
-    resetBotCheck(turnstileEl);
-  }
-});
 
 /* ---------- composer modal ---------- */
 

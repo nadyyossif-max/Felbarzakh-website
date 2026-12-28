@@ -132,6 +132,10 @@
   .forgot-panel[hidden]{display:none;}
   .forgot-hint{font-size:.84rem; line-height:1.8; color:var(--mist2); margin-bottom:12px;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
+  .btn-oauth{display:flex; align-items:center; justify-content:center; width:100%; padding:13px 16px; margin-bottom:10px; border:1px solid rgba(201,168,118,.45); border-radius:2px; color:var(--gold-bright); background:transparent; text-decoration:none; font-family:'Cairo'; font-size:.95rem;}
+  .btn-oauth:hover{border-color:var(--gold); color:var(--gold);}
+  .auth-or{display:flex; align-items:center; gap:12px; margin:14px 0 18px; color:var(--mist2); font-size:.8rem;}
+  .auth-or::before,.auth-or::after{content:""; flex:1; height:1px; background:rgba(201,168,118,.22);}
   .bot-check-stall{margin-top:10px; text-align:center; font-size:.82rem; line-height:2;}
   .bot-check-stall a{display:inline-block; padding:8px 12px; color:var(--gold-bright); text-decoration:underline;}
   .bot-check-stall .bot-check-code{color:var(--mist2); font-size:.72rem;}
@@ -222,6 +226,9 @@
 
     <div class="auth-panel active" id="panel-login">
       <p class="form-error" id="login-error"></p>
+      <a class="btn btn-oauth" href="/api/community/oauth/google/start">الدخول بجوجل</a>
+      <p class="auth-help" style="margin:0 0 14px;">نسيت باسوردك؟ دخل بجوجل بنفس الإيميل وهتوصل لنفس الحساب.</p>
+      <div class="auth-or"><span>أو بكلمة المرور</span></div>
       <form id="login-form">
         <div class="field">
           <label>البريد الإلكتروني</label>
@@ -266,26 +273,15 @@
       </div>
 
       <p class="auth-help-note" id="forgot-note" hidden></p>
+      <p class="auth-help">من جوجل بناخد اسمك وبريدك وصورتك بس. <a href="/privacy">سياسة الخصوصية</a></p>
     </div>
 
     <div class="auth-panel" id="panel-register">
       <p class="form-error" id="register-error"></p>
-      <form id="register-form">
-        <div class="field">
-          <label>اسم المستخدم</label>
-          <input type="text" id="register-username" required minlength="3" maxlength="24">
-        </div>
-        <div class="field">
-          <label>البريد الإلكتروني</label>
-          <input type="email" id="register-email" required autocomplete="email">
-        </div>
-        <div class="field">
-          <label>كلمة المرور</label>
-          <input type="password" id="register-password" required minlength="8" autocomplete="new-password">
-        </div>
-        <div class="cf-turnstile" id="register-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
-        <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">إنشاء حساب</button>
-      </form>
+      <p class="auth-help-note" style="margin-top:0; margin-bottom:16px;">الحساب الجديد بيفتح بجوجل. مفيش كود تأكيد ومفيش كلمة مرور.</p>
+      <a class="btn btn-oauth" href="/api/community/oauth/google/start">الدخول بجوجل</a>
+      <p class="auth-help">عندك حساب قديم بكلمة مرور؟ <a href="#" id="to-login-link">ادخل من هنا</a></p>
+      <p class="auth-help">من جوجل بناخد اسمك وبريدك وصورتك بس. <a href="/privacy">سياسة الخصوصية</a></p>
     </div>
   </div>
 </div>
