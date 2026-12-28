@@ -3,6 +3,101 @@ document.getElementById('year').textContent = new Date().getFullYear();
 const API = '/api/community';
 const CATEGORIES = ['نقاش', 'اقتراح حلقة', 'مناقشة حلقة', 'فكرة', 'سؤال', 'كتاب / فيلم / موسيقى', 'أخرى'];
 
+/* ---------- the bot check (Cloudflare Turnstile) ----------
+   The check is drawn by hand, and only when the form it belongs to is really
+   on screen. Drawing it at page load inside a dialog that is still closed is
+   what left it spinning on "Verifying..." on a phone, and on a fast cached
+   load what stopped it from drawing at all. */
+const TURNSTILE_SITEKEY = '0x4AAAAAAENYjaN9og0O07j5';
+const BOT_CHECK_IDS = ['login-turnstile', 'register-turnstile', 'forgot-turnstile'];
+const botChecks = new Map(); // container element -> widget id
+let botCheckWatch = null;
+
+function botCheckReady(){
+  return !!(window.turnstile && typeof window.turnstile.render === 'function');
+}
+
+// An empty container has no height yet, so size is the wrong test: a rendered
+// element always has a client rect, and one inside a closed dialog has none.
+function onScreen(el){
+  if(!el || !el.isConnected) return false;
+  if(!el.getClientRects().length) return false;
+  const modal = el.closest('.modal');
+  if(modal && !modal.classList.contains('open')) return false;
+  return true;
+}
+
+function drawBotCheck(el){
+  if(!el || botChecks.has(el) || !onScreen(el) || !botCheckReady()) return;
+  el.textContent = '';
+  try{
+    botChecks.set(el, window.turnstile.render(el, { sitekey: TURNSTILE_SITEKEY, language: 'ar' }));
+    watchBotCheck(el);
+  }catch(e){}
+}
+
+// A check that has not answered in this long is stuck. Offer the way out
+// instead of leaving the form spinning with nothing to press.
+function watchBotCheck(el){
+  if(!botChecks.get(el)) return;
+  setTimeout(() => {
+    if(!el.isConnected || botCheckToken(el)) return;
+    showBotCheckStall(el);
+  }, 12000);
+}
+
+function showBotCheckStall(el){
+  if(!el || el.querySelector('.bot-check-stall')) return;
+  const line = document.createElement('p');
+  line.className = 'bot-check-stall';
+  const link = document.createElement('a');
+  link.href = '#';
+  link.textContent = 'التحقق واقف؟ دوس هنا لإعادة المحاولة';
+  link.addEventListener('click', (e) => {
+    e.preventDefault();
+    dropBotCheck(el);
+    drawBotCheck(el);
+  });
+  line.appendChild(link);
+  el.appendChild(line);
+}
+
+function dropBotCheck(el){
+  const id = el && botChecks.get(el);
+  if(!id) return;
+  try{ window.turnstile.remove(id); }catch(e){}
+  botChecks.delete(el);
+  el.textContent = '';
+}
+
+function botCheckToken(el){
+  const id = el && botChecks.get(el);
+  if(!id) return '';
+  try{ return window.turnstile.getResponse(id) || ''; }catch(e){ return ''; }
+}
+
+function resetBotCheck(el){
+  const id = el && botChecks.get(el);
+  if(!id) return;
+  try{ window.turnstile.reset(id); }catch(e){}
+}
+
+// Draw whichever checks are on screen now, and keep looking for a moment in
+// case the Turnstile script itself is still on its way.
+function syncBotChecks(){
+  const draw = () => BOT_CHECK_IDS.forEach(id => drawBotCheck(document.getElementById(id)));
+  draw();
+  if(botCheckWatch) return;
+  let ticks = 0;
+  botCheckWatch = setInterval(() => {
+    draw();
+    const waiting = BOT_CHECK_IDS
+      .map(id => document.getElementById(id))
+      .some(el => onScreen(el) && !botChecks.has(el));
+    if(!waiting || ++ticks > 60){ clearInterval(botCheckWatch); botCheckWatch = null; }
+  }, 300);
+}
+
 let currentUser = null;
 let activeCategory = null; // null = الكل
 let nextCursor = null;
@@ -186,6 +281,7 @@ function openAuthModal(tab){
   document.getElementById('login-error').classList.remove('show');
   document.getElementById('register-error').classList.remove('show');
   document.getElementById('auth-modal').classList.add('open');
+  syncBotChecks();
 }
 function closeAuthModal(){
   document.getElementById('auth-modal').classList.remove('open');
@@ -194,6 +290,7 @@ function switchAuthTab(tab){
   document.querySelectorAll('.auth-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('panel-login').classList.toggle('active', tab === 'login');
   document.getElementById('panel-register').classList.toggle('active', tab === 'register');
+  syncBotChecks();
 }
 document.querySelectorAll('.auth-tab').forEach(b => b.addEventListener('click', () => switchAuthTab(b.dataset.tab)));
 document.getElementById('auth-modal-close').addEventListener('click', closeAuthModal);
@@ -205,10 +302,12 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
   errEl.classList.remove('show');
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
-  const turnstileEl = e.target.querySelector('.cf-turnstile');
-  const turnstile_token = window.turnstile ? window.turnstile.getResponse(turnstileEl) : '';
+  const turnstileEl = document.getElementById('login-turnstile');
+  const turnstile_token = botCheckToken(turnstileEl);
   if (!turnstile_token) {
-    errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show'); return;
+    errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show');
+    if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
+    return;
   }
   try{
     const res = await fetch(`${API}/login`, {
@@ -219,17 +318,17 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     const data = await res.json();
     if(!res.ok){
       errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show');
-      if (window.turnstile) window.turnstile.reset(turnstileEl);
+      resetBotCheck(turnstileEl);
       return;
     }
     currentUser = data.user;
     renderAuthArea();
     closeAuthModal();
     document.getElementById('login-form').reset();
-    if (window.turnstile) window.turnstile.reset(turnstileEl);
+    resetBotCheck(turnstileEl);
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
-    if (window.turnstile) window.turnstile.reset(turnstileEl);
+    resetBotCheck(turnstileEl);
   }
 });
 
@@ -265,8 +364,12 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     // Asking for a code sends mail to an address anyone can type, so the
     // request has to prove a person made it, exactly like signing in does.
     const turnstileEl = document.getElementById('forgot-turnstile');
-    const turnstile_token = window.turnstile ? window.turnstile.getResponse(turnstileEl) : '';
-    if(!turnstile_token){ say('من فضلك أكمل التحقق من إنك مش روبوت.', true); return false; }
+    const turnstile_token = botCheckToken(turnstileEl);
+    if(!turnstile_token){
+      say('من فضلك أكمل التحقق من إنك مش روبوت.', true);
+      if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
+      return false;
+    }
 
     submitBtn.disabled = true;
     const label = submitBtn.textContent;
@@ -287,7 +390,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     }finally{
       submitBtn.disabled = false;
       submitBtn.textContent = label;
-      if (window.turnstile) window.turnstile.reset(turnstileEl);
+      resetBotCheck(turnstileEl);
     }
   }
 
@@ -295,6 +398,7 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     panel.hidden = false;
     codePanel.hidden = true;
+    syncBotChecks();
     if(!emailInput.value) emailInput.value = document.getElementById('login-email').value.trim();
     note.hidden = true;
     emailInput.focus();
@@ -383,10 +487,12 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
   const username = document.getElementById('register-username').value.trim();
   const email = document.getElementById('register-email').value.trim();
   const password = document.getElementById('register-password').value;
-  const turnstileEl = e.target.querySelector('.cf-turnstile');
-  const turnstile_token = window.turnstile ? window.turnstile.getResponse(turnstileEl) : '';
+  const turnstileEl = document.getElementById('register-turnstile');
+  const turnstile_token = botCheckToken(turnstileEl);
   if (!turnstile_token) {
-    errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show'); return;
+    errEl.textContent = 'من فضلك أكمل التحقق من إنك مش روبوت.'; errEl.classList.add('show');
+    if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
+    return;
   }
   try{
     const res = await fetch(`${API}/register`, {
@@ -397,14 +503,14 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     const data = await res.json();
     if(!res.ok){
       errEl.textContent = data.error || 'حصل خطأ، حاول تاني.'; errEl.classList.add('show');
-      if (window.turnstile) window.turnstile.reset(turnstileEl);
+      resetBotCheck(turnstileEl);
       return;
     }
     currentUser = data.user;
     renderAuthArea();
     closeAuthModal();
     document.getElementById('register-form').reset();
-    if (window.turnstile) window.turnstile.reset(turnstileEl);
+    resetBotCheck(turnstileEl);
     if(data.verification_required){
       if(data.code_sent === false){
         showCodeSendFailure();
@@ -414,7 +520,7 @@ document.getElementById('register-form').addEventListener('submit', async (e) =>
     }
   } catch(e){
     errEl.textContent = 'حصل خطأ في الاتصال، حاول تاني.'; errEl.classList.add('show');
-    if (window.turnstile) window.turnstile.reset(turnstileEl);
+    resetBotCheck(turnstileEl);
   }
 });
 

@@ -15,7 +15,7 @@
 <link rel="icon" href="/images/logo.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cairo:wght@300;400;600;700&display=swap" rel="stylesheet">
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <style>
   :root{
     --black:#050505; --panel:#0e0e0e; --gold:#c9a876; --gold-bright:#e0c496; --gold-dim:#8a734f;
@@ -132,6 +132,8 @@
   .forgot-panel[hidden]{display:none;}
   .forgot-hint{font-size:.84rem; line-height:1.8; color:var(--mist2); margin-bottom:12px;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
+  .bot-check-stall{margin-top:8px; text-align:center; font-size:.8rem;}
+  .bot-check-stall a{color:var(--gold-bright); text-decoration:underline;}
 
   footer{text-align:center; padding:36px 6vw; color:var(--mist2); font-size:.78rem; border-top:1px solid rgba(201,168,118,.15); position:relative; z-index:2;}
   footer img{height:20px; vertical-align:middle; margin-left:8px; opacity:.8;}
@@ -228,7 +230,7 @@
           <label>كلمة المرور</label>
           <input type="password" id="login-password" required autocomplete="current-password">
         </div>
-        <div class="cf-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
+        <div class="cf-turnstile" id="login-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">دخول</button>
       </form>
       <p class="auth-help">
@@ -280,7 +282,7 @@
           <label>كلمة المرور</label>
           <input type="password" id="register-password" required minlength="8" autocomplete="new-password">
         </div>
-        <div class="cf-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
+        <div class="cf-turnstile" id="register-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">إنشاء حساب</button>
       </form>
     </div>
