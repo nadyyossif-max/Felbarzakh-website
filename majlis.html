@@ -128,9 +128,6 @@
   .verify-banner a{color:var(--gold-bright); font-weight:700; text-decoration:underline;}
   .auth-help-note{margin-top:12px; font-size:.83rem; line-height:1.9; color:var(--mist2); background:rgba(201,168,118,.07); border:1px solid rgba(201,168,118,.22); border-radius:10px; padding:12px 14px;}
   .auth-help-note[hidden]{display:none;}
-  .forgot-panel{margin-top:16px; padding-top:16px; border-top:1px solid rgba(201,168,118,.18);}
-  .forgot-panel[hidden]{display:none;}
-  .forgot-hint{font-size:.84rem; line-height:1.8; color:var(--mist2); margin-bottom:12px;}
   .form-note{color:var(--mist2); font-size:.85rem; margin-bottom:18px; line-height:1.8;}
   .btn-oauth{display:flex; align-items:center; justify-content:center; width:100%; padding:13px 16px; margin-bottom:10px; border:1px solid rgba(201,168,118,.45); border-radius:2px; color:var(--gold-bright); background:transparent; text-decoration:none; font-family:'Cairo'; font-size:.95rem;}
   .btn-oauth:hover{border-color:var(--gold); color:var(--gold);}
@@ -241,38 +238,6 @@
         <div class="cf-turnstile" id="login-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center;">دخول</button>
       </form>
-      <p class="auth-help">
-        <a href="#" id="forgot-link">نسيت كلمة المرور؟</a>
-      </p>
-      <div class="forgot-panel" id="forgot-panel" hidden>
-        <p class="forgot-hint">اكتب بريدك وهنبعتلك كود لإعادة تعيين كلمة المرور.</p>
-        <div class="field">
-          <label for="forgot-email">البريد الإلكتروني</label>
-          <input type="email" id="forgot-email" autocomplete="email" placeholder="name@example.com">
-        </div>
-        <div class="cf-turnstile" id="forgot-turnstile" data-sitekey="0x4AAAAAAENYjaN9og0O07j5" style="margin-bottom:16px;"></div>
-        <button type="button" class="btn btn-primary" id="forgot-submit" style="width:100%; justify-content:center;">ابعت الكود</button>
-      </div>
-
-      <div class="forgot-panel" id="forgot-code-panel" hidden>
-        <p class="forgot-hint">حط الكود اللي وصلك على بريدك، واختار كلمة مرور جديدة.</p>
-        <div class="field">
-          <label for="forgot-code">الكود (6 أرقام)</label>
-          <input id="forgot-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="letter-spacing:8px; text-align:center; direction:ltr;">
-        </div>
-        <div class="field">
-          <label for="forgot-password">كلمة المرور الجديدة</label>
-          <input type="password" id="forgot-password" autocomplete="new-password" minlength="8">
-        </div>
-        <div class="field">
-          <label for="forgot-password2">تأكيد كلمة المرور</label>
-          <input type="password" id="forgot-password2" autocomplete="new-password" minlength="8">
-        </div>
-        <button type="button" class="btn btn-primary" id="forgot-code-submit" style="width:100%; justify-content:center;">حفظ كلمة المرور</button>
-        <button type="button" class="btn btn-ghost" id="forgot-again" style="width:100%; justify-content:center; margin-top:10px;">مفيش كود؟ ابعت واحد تاني</button>
-      </div>
-
-      <p class="auth-help-note" id="forgot-note" hidden></p>
       <p class="auth-help">من جوجل بناخد اسمك وبريدك وصورتك بس. <a href="/privacy">سياسة الخصوصية</a></p>
     </div>
 

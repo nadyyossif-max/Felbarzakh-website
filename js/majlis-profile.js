@@ -170,6 +170,18 @@ function renderPage(){
     </div>
     <p class="profile-bio${profileUser.bio ? '' : ' empty'}">${profileUser.bio ? escapeHTML(profileUser.bio) : 'من غير نبذة لسه.'}</p>
 
+    ${isOwn ? `
+    <h2 class="section-title">الأمان</h2>
+    <div class="security-card">
+      <p class="security-note">الدخول بجوجل شغال دايماً. كلمة المرور اختيارية بس: لو حطيتها تقدر تدخل بالإيميل وكلمة المرور بدل جوجل، ولو نسيتها ادخل بجوجل وحط واحدة جديدة.</p>
+      ${currentUser.has_password ? `<div class="field"><label for="sec-current">كلمة المرور الحالية</label><input type="password" id="sec-current" autocomplete="current-password"></div>` : ''}
+      <div class="field"><label for="sec-new">كلمة المرور الجديدة</label><input type="password" id="sec-new" autocomplete="new-password" minlength="8"></div>
+      <div class="field"><label for="sec-new2">تأكيد كلمة المرور</label><input type="password" id="sec-new2" autocomplete="new-password" minlength="8"></div>
+      <p class="form-error" id="sec-error"></p>
+      <p class="security-ok" id="sec-ok" hidden></p>
+      <button class="btn btn-primary" id="sec-save" style="margin-top:6px;">${currentUser.has_password ? 'تغيير كلمة المرور' : 'حط كلمة مرور'}</button>
+    </div>` : ''}
+
     <h2 class="section-title">منشورات ${escapeHTML(profileUser.username)}</h2>
     ${profilePosts.length
       ? `<div class="post-list">${profilePosts.map(postCardHTML).join('')}</div>`
@@ -180,6 +192,8 @@ function renderPage(){
     document.getElementById('edit-btn').addEventListener('click', openEditModal);
     const signOutOthers = document.getElementById('sign-out-others');
     if(signOutOthers) signOutOthers.addEventListener('click', endOtherSessions);
+    const secSave = document.getElementById('sec-save');
+    if(secSave) secSave.addEventListener('click', savePassword);
   }
   const avatarBtn = document.getElementById('profile-avatar-btn');
   if(avatarBtn) avatarBtn.addEventListener('click', openAvatarViewer);
@@ -207,6 +221,38 @@ function openEditModal(){
   document.getElementById('edit-username').value = profileUser.username || '';
   document.getElementById('edit-bio').value = profileUser.bio || '';
   document.getElementById('edit-modal').classList.add('open');
+}
+
+async function savePassword(){
+  const errEl = document.getElementById('sec-error');
+  const okEl = document.getElementById('sec-ok');
+  const cur = document.getElementById('sec-current');
+  const p1 = document.getElementById('sec-new');
+  const p2 = document.getElementById('sec-new2');
+  const btn = document.getElementById('sec-save');
+  if(!btn) return;
+  errEl.textContent = ''; errEl.classList.remove('show'); okEl.hidden = true;
+  if(p1.value.length < 8){ errEl.textContent = 'كلمة المرور لازم تكون 8 حروف على الأقل.'; errEl.classList.add('show'); p1.focus(); return; }
+  if(p1.value !== p2.value){ errEl.textContent = 'كلمتين المرور مش زي بعض.'; errEl.classList.add('show'); p2.focus(); return; }
+  btn.disabled = true;
+  try{
+    const res = await fetch(`${API}/password/set`, {
+      method: 'POST', credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ current_password: cur ? cur.value : '', new_password: p1.value })
+    });
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok){ errEl.textContent = data.error || 'مش قادرين نحفظ دلوقتي، جرّب تاني.'; errEl.classList.add('show'); return; }
+    okEl.textContent = 'اتحفظت. تقدر تدخل بالإيميل وكلمة المرور دي، والدخول بجوجل شغال زي ما هو.';
+    okEl.hidden = false;
+    p1.value = ''; p2.value = ''; if(cur) cur.value = '';
+    if(currentUser) currentUser.has_password = true;
+    btn.textContent = 'تغيير كلمة المرور';
+  }catch(e){
+    errEl.textContent = 'مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.'; errEl.classList.add('show');
+  }finally{
+    btn.disabled = false;
+  }
 }
 
 window.addEventListener('pageshow', function(e){ if(e.persisted) resetEditState(); });

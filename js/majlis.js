@@ -9,7 +9,7 @@ const CATEGORIES = ['نقاش', 'اقتراح حلقة', 'مناقشة حلقة'
    what left it spinning on "Verifying..." on a phone, and on a fast cached
    load what stopped it from drawing at all. */
 const TURNSTILE_SITEKEY = '0x4AAAAAAENYjaN9og0O07j5';
-const BOT_CHECK_IDS = ['login-turnstile', 'register-turnstile', 'forgot-turnstile'];
+const BOT_CHECK_IDS = ['login-turnstile', 'register-turnstile'];
 const botChecks = new Map(); // container element -> widget id
 const botCheckErrors = new Map(); // container element -> the code Turnstile gave
 const botCheckRetried = new Set(); // containers that already had one free retry
@@ -403,137 +403,6 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     resetBotCheck(turnstileEl);
   }
 });
-
-/* "forgot password": the member types their email, gets a 6-digit code, and
-   sets a new password with it. Two steps, same panel, no dead ends and nobody
-   told to ask anyone: the answer is the same neutral line whether or not the
-   address has an account. */
-(function(){
-  const link = document.getElementById('forgot-link');
-  const panel = document.getElementById('forgot-panel');
-  const codePanel = document.getElementById('forgot-code-panel');
-  const emailInput = document.getElementById('forgot-email');
-  const submitBtn = document.getElementById('forgot-submit');
-  const codeInput = document.getElementById('forgot-code');
-  const passInput = document.getElementById('forgot-password');
-  const pass2Input = document.getElementById('forgot-password2');
-  const codeSubmit = document.getElementById('forgot-code-submit');
-  const againBtn = document.getElementById('forgot-again');
-  const note = document.getElementById('forgot-note');
-
-  function say(text, isError){
-    note.hidden = false;
-    note.textContent = text;
-    note.style.color = isError ? '#d98a8a' : '';
-  }
-
-  async function requestCode(){
-    const email = emailInput.value.trim();
-    note.style.color = '';
-    if(!email){ say('اكتب بريدك الأول.', true); emailInput.focus(); return false; }
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ say('البريد الإلكتروني مش صحيح.', true); emailInput.focus(); return false; }
-
-    // Asking for a code sends mail to an address anyone can type, so the
-    // request has to prove a person made it, exactly like signing in does.
-    const turnstileEl = document.getElementById('forgot-turnstile');
-    const turnstile_token = botCheckToken(turnstileEl);
-    if(!turnstile_token){
-      say('من فضلك أكمل التحقق من إنك مش روبوت.', true);
-      if (botChecks.has(turnstileEl)) showBotCheckStall(turnstileEl); else syncBotChecks();
-      return false;
-    }
-
-    submitBtn.disabled = true;
-    const label = submitBtn.textContent;
-    submitBtn.textContent = 'بنبعت...';
-    try{
-      const res = await fetch(`${API}/password/forgot`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, turnstile_token })
-      });
-      const data = await res.json().catch(() => ({}));
-      if(!res.ok){ say(data.error || 'مش قادرين نبعت الكود دلوقتي، جرّب تاني.', true); return false; }
-      say(data.message || 'لو الإيميل ده مسجل عندنا، بعتنالك كود على بريدك.');
-      return true;
-    }catch(err){
-      say('مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.', true);
-      return false;
-    }finally{
-      submitBtn.disabled = false;
-      submitBtn.textContent = label;
-      resetBotCheck(turnstileEl);
-    }
-  }
-
-  link.addEventListener('click', (e) => {
-    e.preventDefault();
-    panel.hidden = false;
-    codePanel.hidden = true;
-    syncBotChecks();
-    if(!emailInput.value) emailInput.value = document.getElementById('login-email').value.trim();
-    note.hidden = true;
-    emailInput.focus();
-  });
-
-  emailInput.addEventListener('keydown', (e) => {
-    if(e.key === 'Enter'){ e.preventDefault(); submitBtn.click(); }
-  });
-
-  submitBtn.addEventListener('click', async () => {
-    const ok = await requestCode();
-    if(!ok) return;
-    panel.hidden = true;
-    codePanel.hidden = false;
-    codeInput.focus();
-  });
-
-  againBtn.addEventListener('click', async () => {
-    const ok = await requestCode();
-    if(ok) say('بعتنالك كود جديد. الكود القديم بقى مش شغال.');
-  });
-
-  codeInput.addEventListener('keydown', (e) => {
-    if(e.key === 'Enter'){ e.preventDefault(); codeSubmit.click(); }
-  });
-
-  codeSubmit.addEventListener('click', async () => {
-    const email = emailInput.value.trim();
-    const code = codeInput.value.replace(/\D/g, '');
-    const p1 = passInput.value;
-    const p2 = pass2Input.value;
-    note.style.color = '';
-    if(code.length !== 6){ say('الكود 6 أرقام.', true); codeInput.focus(); return; }
-    if(p1.length < 8){ say('كلمة المرور لازم تكون 8 حروف على الأقل.', true); passInput.focus(); return; }
-    if(p1 !== p2){ say('كلمتين المرور مش زي بعض.', true); pass2Input.focus(); return; }
-
-    codeSubmit.disabled = true;
-    const label = codeSubmit.textContent;
-    codeSubmit.textContent = 'بنحفظ...';
-    try{
-      const res = await fetch(`${API}/password/reset-code`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code, password: p1 })
-      });
-      const data = await res.json().catch(() => ({}));
-      if(!res.ok){
-        say(data.error || 'الكود مش صح أو انتهت صلاحيته. اطلب كود جديد.', true);
-        return;
-      }
-      codePanel.hidden = true;
-      say('اتغيّرت كلمة المرور، وكل الأجهزة اللي كانت داخلة خرجت. سجّل دخول بكلمة المرور الجديدة.');
-      document.getElementById('login-email').value = email;
-      document.getElementById('login-password').value = '';
-      document.getElementById('login-password').focus();
-    }catch(err){
-      say('مش قادرين نوصل للسيرفر دلوقتي، جرّب تاني.', true);
-    }finally{
-      codeSubmit.disabled = false;
-      codeSubmit.textContent = label;
-    }
-  });
-})();
 
 // A code that did not go out must not look like one that did: the banner keeps
 // the member on the page and tells him to ask for another one, which is the

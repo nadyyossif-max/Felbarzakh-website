@@ -90,14 +90,15 @@ export async function signInWithVerifiedEmail(db, email, provider) {
 
   if (user) {
     if (user.is_banned) throw new Error('banned');
-    // The provider has just proved the address, so the account is confirmed and
-    // any password it had stops being a way in.
+    // The provider has just proved the address, so the account is confirmed.
+    // A password the member set for himself is left exactly as it is: Google
+    // is the way in, the password is only a shortcut for people who chose one.
     await db.prepare(
-      "UPDATE users SET email_verified = 1, email_verified_at = datetime('now'), password_hash = '', password_salt = '', oauth_provider = ? WHERE id = ?"
+      "UPDATE users SET email_verified = 1, email_verified_at = datetime('now'), oauth_provider = ? WHERE id = ?"
     ).bind(provider, user.id).run().catch(async () => {
       // A database without the oauth_provider column still gets the important part.
       await db.prepare(
-        "UPDATE users SET email_verified = 1, email_verified_at = datetime('now'), password_hash = '', password_salt = '' WHERE id = ?"
+        "UPDATE users SET email_verified = 1, email_verified_at = datetime('now') WHERE id = ?"
       ).bind(user.id).run();
     });
     return { userId: user.id, username: user.username };

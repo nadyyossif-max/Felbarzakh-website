@@ -156,7 +156,7 @@ export async function getSessionUser(request, db) {
 
   const session = await db.prepare(
     `SELECT s.user_id, s.expires_at, u.username, u.avatar_url, u.bio, u.is_admin, u.is_banned,
-            u.email, u.email_verified
+            u.email, u.email_verified, length(u.password_hash) > 0 AS has_password
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token = ?`
   ).bind(token).first();
@@ -170,6 +170,7 @@ export async function getSessionUser(request, db) {
     bio: session.bio,
     email: session.email,
     email_verified: session.email_verified ? 1 : 0,
+    has_password: !!session.has_password,
     is_admin: !!session.is_admin,
   };
 }
