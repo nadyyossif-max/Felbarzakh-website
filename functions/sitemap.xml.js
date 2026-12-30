@@ -30,3 +30,6 @@ ${urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n')}
     },
   });
 }
+
+// Google's sitemap fetcher can probe with HEAD; answer it exactly like GET.
+export const onRequestHead = onRequestGet;
